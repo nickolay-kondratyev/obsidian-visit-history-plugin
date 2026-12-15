@@ -40,7 +40,8 @@ format, heatmap view, e2e testing, Android tablet testing.
 ## Workflow
 
 - Make every change in a git worktree on a new branch under `.worktree/`, never in the root checkout: the repo root is the live plugin folder of a dev Obsidian vault, which loads the root `main.js`.
-- When done, from the root checkout: merge into `master`, then run `npm run build` (root `main.js` must match `master`).
+- When done, from the root checkout: merge into `master`, bump the patch version (`npm version patch --no-git-tag-version && git commit -am "$(jq -r .version package.json)"`), then run `npm run build` (root `main.js` must match `master`).
+- Never tag or push a version bump: a pushed tag publishes a release (`scripts/release.sh` owns that).
 
 ## Architecture
 
