@@ -352,11 +352,11 @@ ring's hole) when it carries an inner-list tag — independently.
   comma/space-separated text field; `attentionRingColor` (default orange
   `#e9973f`) and `innerAttentionRingColor` (default magenta `#e040fb`, apart
   from orange and the tile palettes), color pickers stored as `#rrggbb`
-  (`AttentionRingColor`; invalid → default at load).
+  (`AttentionMarkerColor`; invalid → default at load).
 - Rules: `AttentionTagRule` owns the list format (trim, `#` added, empties
   dropped, case-insensitive dedupe) and the match (exact tag,
   case-insensitive; `#decision` does not match `#decision/done`); one instance
-  per list. `AttentionMarkerRule` combines both + the colors (`ringsFor`).
+  per list. `AttentionMarkerRule` combines both + the colors (`marksFor`).
   md only — matches `VaultNode.tags`.
 - Placement: `TileLabelLayout` (`TileLabels.marker`), on-screen px in a
   `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. Outer
@@ -373,7 +373,7 @@ ring's hole) when it carries an inner-list tag — independently.
   over them where they overlap. Not on the tooltip / touch details card.
 - Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
   `VaultTreemapView.refresh` builds the rule from `ConfigProvider`
-  (`getAttentionTags`, `getInnerAttentionTags`, `getAttentionRingColors`).
+  (`getAttentionTags`, `getInnerAttentionTags`, `getAttentionMarkerColors`).
 
 ## Heatmap coloring
 

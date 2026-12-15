@@ -261,7 +261,7 @@ export class VaultTreemapView extends ItemView {
     return new AttentionMarkerRule(
       new AttentionTagRule(config.getAttentionTags()),
       new AttentionTagRule(config.getInnerAttentionTags()),
-      config.getAttentionRingColors(),
+      config.getAttentionMarkerColors(),
     );
   }
 }

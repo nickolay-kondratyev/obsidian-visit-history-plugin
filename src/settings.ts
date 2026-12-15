@@ -1,10 +1,10 @@
 import { HeatmapConfig, HeatmapConfigSanitizer } from './viewModel/heatmapConfig';
 import { AttentionTagRule, DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
 import {
-  AttentionRingColor,
+  AttentionMarkerColor,
   DEFAULT_INNER_ATTENTION_RING_COLOR,
   DEFAULT_OUTER_ATTENTION_RING_COLOR,
-} from './viewModel/AttentionRingColor';
+} from './viewModel/AttentionMarkerColor';
 
 /**
  * Seconds without any user interaction before the focused document's V3
@@ -75,9 +75,9 @@ export interface VisitHistoryPluginSettings {
   attentionTags: string[];
   /** Same as `attentionTags`, for the INNER ring (drawn inside the outer ring's hole). */
   innerAttentionTags: string[];
-  /** Outer attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  /** Outer attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
   attentionRingColor: string;
-  /** Inner attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  /** Inner attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
   innerAttentionRingColor: string;
   heatmap: HeatmapConfig;
 }
@@ -100,8 +100,8 @@ export class SettingsSanitizer {
         : DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
       attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags, DEFAULT_ATTENTION_TAGS),
       innerAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.innerAttentionTags, DEFAULT_INNER_ATTENTION_TAGS),
-      attentionRingColor: AttentionRingColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
-      innerAttentionRingColor: AttentionRingColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
+      attentionRingColor: AttentionMarkerColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
+      innerAttentionRingColor: AttentionMarkerColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
       heatmap: HeatmapConfigSanitizer.sanitize(raw.heatmap),
     };
   }

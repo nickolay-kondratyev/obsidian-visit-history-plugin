@@ -1,5 +1,5 @@
 import { DevConfigOverrides } from './DevConfigOverridesReader';
-import type { AttentionRingColors } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarkerColors } from '../../viewModel/AttentionMarkerRule';
 
 /**
  * Single seam for EFFECTIVE runtime config values. The rest of the plugin
@@ -36,7 +36,7 @@ export interface ConfigProvider {
   getInnerAttentionTags(): readonly string[];
 
   /** Outer + inner attention ring colors (`#rrggbb`). Read per heatmap refresh. */
-  getAttentionRingColors(): AttentionRingColors;
+  getAttentionMarkerColors(): AttentionMarkerColors;
 }
 
 /**
@@ -98,7 +98,7 @@ export class ConfigProviderDefault implements ConfigProvider {
     return this.host.settings.innerAttentionTags;
   }
 
-  getAttentionRingColors(): AttentionRingColors {
+  getAttentionMarkerColors(): AttentionMarkerColors {
     return { outer: this.host.settings.attentionRingColor, inner: this.host.settings.innerAttentionRingColor };
   }
 }

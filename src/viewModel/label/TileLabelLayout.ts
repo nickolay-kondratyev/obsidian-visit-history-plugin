@@ -1,7 +1,7 @@
 import type { CharWidthMeasurer } from './CharWidthMeasurer';
 import { LabelLineFitter } from './LabelLineFitter';
 import { TagLineFitter } from './TagLineFitter';
-import type { AttentionRings } from '../AttentionMarkerRule';
+import type { AttentionMarks } from '../AttentionMarkerRule';
 
 /** A label font as actually rendered: its measured char widths + CSS font size. */
 export interface LabelFont {
@@ -159,9 +159,9 @@ export class TileLabelLayout {
     name: string,
     cornerText: string | undefined,
     tags: readonly string[] = NO_TAGS,
-    rings: AttentionRings | undefined = undefined,
+    marks: AttentionMarks | undefined = undefined,
   ): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, rings);
+    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, marks);
   }
 
   /** Collapsed dense folder tile: single-line name + file-count corner label. */
@@ -186,11 +186,11 @@ export class TileLabelLayout {
     cornerText: string | undefined,
     maxTitleLines: number,
     tags: readonly string[],
-    rings: AttentionRings | undefined,
+    marks: AttentionMarks | undefined,
   ): TileLabels {
     const width = tile.width * zoomScale;
     const height = tile.height * zoomScale;
-    const marker = rings ? TileLabelLayout.markerSpots(width, height, rings) : undefined;
+    const marker = marks ? TileLabelLayout.markerSpots(width, height, marks) : undefined;
     // Cheap early exit — most tiles of a big vault are slivers at zoom 1.
     if (height < LABEL_PAD_PX + this.lineHeightPx) return marker ? { ...NO_LABELS, marker } : NO_LABELS;
 
@@ -221,16 +221,16 @@ export class TileLabelLayout {
    * outer still marks the tile); an inner-only ring uses the outer diameter.
    * Nothing when the tile can't fit the outer minimum.
    */
-  private static markerSpots(width: number, height: number, rings: AttentionRings): AttentionMarkerSpots | undefined {
+  private static markerSpots(width: number, height: number, marks: AttentionMarks): AttentionMarkerSpots | undefined {
     const shorterSide = Math.min(width, height);
     if (shorterSide < MARKER_MIN_TILE_PX) return undefined;
     const outerDiameter = Math.min(
       MARKER_MAX_DIAMETER_PX,
       Math.max(MARKER_MIN_DIAMETER_PX, shorterSide * MARKER_DIAMETER_TO_TILE_SIDE),
     );
-    const outer = rings.outer ? TileLabelLayout.ringSpot(width, height, outerDiameter) : undefined;
-    const innerDiameter = rings.outer ? outerDiameter * INNER_RING_DIAMETER_TO_OUTER : outerDiameter;
-    const inner = rings.inner && innerDiameter >= INNER_RING_MIN_DIAMETER_PX
+    const outer = marks.outer ? TileLabelLayout.ringSpot(width, height, outerDiameter) : undefined;
+    const innerDiameter = marks.outer ? outerDiameter * INNER_RING_DIAMETER_TO_OUTER : outerDiameter;
+    const inner = marks.inner && innerDiameter >= INNER_RING_MIN_DIAMETER_PX
       ? TileLabelLayout.ringSpot(width, height, innerDiameter)
       : undefined;
     return outer || inner ? { outer, inner } : undefined;

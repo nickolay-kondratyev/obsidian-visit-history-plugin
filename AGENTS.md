@@ -218,7 +218,7 @@ src/
     ClusteredTimestampsRule.ts # When the header warns of clustered (sync-stamped) times
     AttentionTagRule.ts     # Pure: attention-tag list format + match (one per ring list)
     AttentionMarkerRule.ts  # Pure: which rings (outer/inner) a tile gets + ring colors
-    AttentionRingColor.ts   # Ring color format (#rrggbb) + defaults
+    AttentionMarkerColor.ts # Marker color format (#rrggbb) + defaults
     heatmapConfig.ts        # HeatmapConfig model (BoundedValue = value + editable slider
                             # min/max; FilterTerm path|content include-terms)
                             # + HeatmapConfigSanitizer (data.json boundary)

@@ -1,9 +1,9 @@
 import type { AttentionMarkerSpots, MarkerSpot } from '../../viewModel/label/TileLabelLayout';
-import type { AttentionRingColors } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarkerColors } from '../../viewModel/AttentionMarkerRule';
 
 interface AttentionMarkerProps {
   spots: AttentionMarkerSpots;
-  colors: AttentionRingColors;
+  colors: AttentionMarkerColors;
   zoomScale: number;
 }
 

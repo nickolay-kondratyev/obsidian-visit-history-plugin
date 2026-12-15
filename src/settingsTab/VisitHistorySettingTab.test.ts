@@ -16,7 +16,7 @@ import {
   MIN_IDLE_TIMEOUT_SECONDS,
 } from '../settings';
 import type VisitHistoryPlugin from '../main';
-import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from '../viewModel/AttentionRingColor';
+import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from '../viewModel/AttentionMarkerColor';
 import type { DocIdBackfillService } from '../core/service/docId/DocIdBackfillService';
 import type { UserNotifier } from '../core/util/userComm/UserNotifier';
 
@@ -96,29 +96,29 @@ function followFolderNotesControl(): SettingToggleControl {
   return definition.control as SettingToggleControl;
 }
 
-function attentionRingsGroup(): SettingDefinitionGroup {
+function attentionMarkersGroup(): SettingDefinitionGroup {
   return buildTab().getSettingDefinitions()[3] as SettingDefinitionGroup;
 }
 
 /** Item `index` of the attention-rings group: 0 outer tags, 1 outer color, 2 inner tags, 3 inner color. */
-function attentionRingsItem(index: number): SettingDefinitionControl {
-  return attentionRingsGroup().items?.[index] as SettingDefinitionControl;
+function attentionMarkersItem(index: number): SettingDefinitionControl {
+  return attentionMarkersGroup().items?.[index] as SettingDefinitionControl;
 }
 
 function attentionTagsControl(): SettingTextControl {
-  return attentionRingsItem(0).control as SettingTextControl;
+  return attentionMarkersItem(0).control as SettingTextControl;
 }
 
 function outerRingColorControl(): SettingColorControl {
-  return attentionRingsItem(1).control as SettingColorControl;
+  return attentionMarkersItem(1).control as SettingColorControl;
 }
 
 function innerAttentionTagsControl(): SettingTextControl {
-  return attentionRingsItem(2).control as SettingTextControl;
+  return attentionMarkersItem(2).control as SettingTextControl;
 }
 
 function innerRingColorControl(): SettingColorControl {
-  return attentionRingsItem(3).control as SettingColorControl;
+  return attentionMarkersItem(3).control as SettingColorControl;
 }
 
 function backfillGroup(): SettingDefinitionGroup {
@@ -252,11 +252,11 @@ describe('VisitHistorySettingTab', () => {
     });
 
     it('should group the ring settings under the attention-rings heading', () => {
-      expect(attentionRingsGroup().heading).toBe('Heatmap attention rings');
+      expect(attentionMarkersGroup().heading).toBe('Heatmap attention rings');
     });
 
     it('should name the ring settings outer first, then inner', () => {
-      const names = [0, 1, 2, 3].map(i => attentionRingsItem(i).name);
+      const names = [0, 1, 2, 3].map(i => attentionMarkersItem(i).name);
 
       expect(names).toEqual(['Outer ring tags', 'Outer ring color', 'Inner ring tags', 'Inner ring color']);
     });

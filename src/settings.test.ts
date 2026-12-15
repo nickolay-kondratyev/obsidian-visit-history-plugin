@@ -10,7 +10,7 @@ import {
 } from './settings';
 import { DEFAULT_HEATMAP_CONFIG } from './viewModel/heatmapConfig';
 import { DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
-import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from './viewModel/AttentionRingColor';
+import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from './viewModel/AttentionMarkerColor';
 
 describe('IdleTimeoutSeconds', () => {
   describe('isValid', () => {

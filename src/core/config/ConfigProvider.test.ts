@@ -121,13 +121,13 @@ describe(ConfigProviderDefault.name, () => {
     });
   });
 
-  describe('getAttentionRingColors', () => {
+  describe('getAttentionMarkerColors', () => {
     it('should reflect live settings changes of both colors', () => {
       const host = makeHost(180);
       const provider = new ConfigProviderDefault(host, {});
       host.settings.attentionRingColor = '#111111';
       host.settings.innerAttentionRingColor = '#222222';
-      expect(provider.getAttentionRingColors()).toEqual({ outer: '#111111', inner: '#222222' });
+      expect(provider.getAttentionMarkerColors()).toEqual({ outer: '#111111', inner: '#222222' });
     });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TileLabelLayout, type LabelFont, type TileLabels } from './TileLabelLayout';
 import { FakeCharWidthMeasurer } from '../../testSupport/FakeCharWidthMeasurer';
-import type { AttentionRings } from '../AttentionMarkerRule';
+import type { AttentionMarks } from '../AttentionMarkerRule';
 
 // GIVEN all label fonts at 10 px over fake widths (Latin 6 px) →
 // line height 12, pad 3, title needs width > 35.
@@ -217,9 +217,9 @@ describe('TileLabelLayout', () => {
     describe('attention marker', () => {
       // GIVEN outer diameter = 38% of the shorter on-screen side, clamped to [20, 64];
       // ring stroke = 12% of the diameter; min tile side 20 + 2 × 3 pad = 26.
-      const WITH_MARKER: AttentionRings = { outer: true, inner: false };
-      const INNER_ONLY: AttentionRings = { outer: false, inner: true };
-      const BOTH: AttentionRings = { outer: true, inner: true };
+      const WITH_MARKER: AttentionMarks = { outer: true, inner: false };
+      const INNER_ONLY: AttentionMarks = { outer: false, inner: true };
+      const BOTH: AttentionMarks = { outer: true, inner: true };
       // 14 chars × 6 = 84 px: fits one line of width 90 − 6.
       const NAME_84PX = 'abcdefghijklmn';
 

@@ -524,8 +524,8 @@ export function TreemapViz({
                   d={d}
                   hovered={d.data.path !== undefined && d.data.path === hoveredPath}
                   selected={d.data.path !== undefined && d.data.path === selectedPath}
-                  attentionRings={attentionMarkerRule.ringsFor(d.data.tags)}
-                  attentionRingColors={attentionMarkerRule.colors}
+                  attentionMarks={attentionMarkerRule.marksFor(d.data.tags)}
+                  attentionMarkerColors={attentionMarkerRule.colors}
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}
