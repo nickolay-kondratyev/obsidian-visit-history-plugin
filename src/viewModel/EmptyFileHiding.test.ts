@@ -72,4 +72,14 @@ describe('EmptyFileHiding', () => {
       expect(leafPaths(GIVEN_ROOT)).toHaveLength(5);
     });
   });
+
+  describe('hiddenNoticeText', () => {
+    it('should use the singular WHEN one file is hidden', () => {
+      expect(EmptyFileHiding.hiddenNoticeText(1)).toBe('1 empty file hidden');
+    });
+
+    it('should use the plural WHEN several files are hidden', () => {
+      expect(EmptyFileHiding.hiddenNoticeText(3)).toBe('3 empty files hidden');
+    });
+  });
 });

@@ -16,6 +16,7 @@ const CANVAS_WITH_CARD = JSON.stringify({ nodes: [{ id: 'n1', type: 'text', text
 const CONFIG_BUTTON_TITLE = 'Configure heatmap';
 const SCREENSHOT_DIR = join(process.cwd(), '.out');
 const SCREENSHOT_PANEL = join(SCREENSHOT_DIR, 'heatmap-config-hide-empty-files.png');
+const SCREENSHOT_NOTICE = join(SCREENSHOT_DIR, 'heatmap-header-empty-files-hidden.png');
 const VIEWPORT = { width: 1280, height: 800 } as const;
 
 test.describe('heatmap hide empty files', () => {
@@ -60,6 +61,10 @@ test.describe('heatmap hide empty files', () => {
     return page().locator(`.vault-heatmap-view [data-path="${path}"]`);
   }
 
+  function emptyHiddenNotice() {
+    return page().locator('.vault-heatmap-view #header .hdr-empty-hidden-banner');
+  }
+
   function hideEmptyCheckbox() {
     return page().locator('.vault-heatmap-view #config.open label', { hasText: 'Hide empty files' }).locator('input');
   }
@@ -96,5 +101,20 @@ test.describe('heatmap hide empty files', () => {
     }, [EMPTY_CANVAS_PATH, CANVAS_WITH_CARD] as const);
 
     await expect(tile(EMPTY_CANVAS_PATH)).toHaveCount(1);
+  });
+
+  // Seed: 1 frontmatter-only note + 1 0-byte canvas → 2 hidden.
+  test('should show the hidden empty file count in the header WHEN the option is on', async () => {
+    await hideEmptyCheckbox().check();
+    await page().locator(`.vault-heatmap-view #header button[title="${CONFIG_BUTTON_TITLE}"]`).click(); // close panel
+    await expect(emptyHiddenNotice()).toHaveText('2 empty files hidden');
+    await page().screenshot({ path: SCREENSHOT_NOTICE });
+  });
+
+  test('should reveal the empty note and drop the notice WHEN Show is clicked', async () => {
+    await hideEmptyCheckbox().check();
+    await page().locator('.vault-heatmap-view #header button.hdr-show-empty-btn').click();
+    await expect(tile(EMPTY_NOTE_PATH)).toHaveCount(1);
+    await expect(emptyHiddenNotice()).toHaveCount(0);
   });
 });

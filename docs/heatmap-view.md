@@ -151,8 +151,11 @@ note IS empty; no cache entry yet → shown. Canvas/Excalidraw: only 0 bytes
 counts (accepted gap). Pure `EmptyFileHiding.apply` composes after the filter
 (before visit-time hiding), so stats/legend reflect it; when it hides every
 file in view, the empty state says so and offers "show empty files" (instead
-of the misleading "no filter match"). Emptiness updates live with every
-content refresh (see "Live update").
+of the misleading "no filter match"). While any file in the current view is
+hidden as empty, the header shows "N empty files hidden" (singular "1 empty
+file hidden"; `EmptyFileHiding.hiddenNoticeText`) + a "Show" button that turns
+the option off; nothing at 0 or with the option off. Emptiness updates live
+with every content refresh (see "Live update").
 
 `VaultNode` is a dual-purpose tree node: folders have `children`; leaves have
 `path`, `type` (`md`/`canvas`/`excalidraw`), `size`, the three timestamps,
@@ -168,7 +171,7 @@ App                     state owner: HeatmapConfig (color mode, gradient,
  │                      openPanel ('filter'|'field'|'info'|'config'|null —
  │                      at most ONE popover/panel open), contentMatchedPaths
  ├─ Header              actions only: breadcrumb + back, FilterGroup,
- │                      clustered-timestamps + hidden-notes banners, zoom reset (action lives in TreemapViz — bridged
+ │                      clustered-timestamps + hidden-notes banners, empty-files notice + Show, zoom reset (action lives in TreemapViz — bridged
  │                      up through a ref registered via registerResetZoom)
  │   └─ FilterGroup     filter icon trigger + removable term chips
  │                      (kind = glyph + tint + title, never color alone)

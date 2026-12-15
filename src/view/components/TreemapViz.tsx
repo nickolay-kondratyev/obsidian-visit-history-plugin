@@ -35,6 +35,8 @@ export interface TreemapStats {
   size: string;
   /** Files left out because they have no visit time (visit-time sizing only; else 0). */
   hiddenNoVisitCount: number;
+  /** Empty files left out by "Hide empty files" (option off → 0). */
+  hiddenEmptyCount: number;
   /** Laid-out files share (nearly) one time on the color field; undefined = no warning. */
   clusteredTimestamps: ClusteredTimestamps | undefined;
 }
@@ -312,9 +314,10 @@ export function TreemapViz({
       folders: totals.folders,
       size: fmtBytes(totals.bytes),
       hiddenNoVisitCount,
+      hiddenEmptyCount,
       clusteredTimestamps,
     });
-  }, [totals, hiddenNoVisitCount, clusteredTimestamps, onStatsChange]);
+  }, [totals, hiddenNoVisitCount, hiddenEmptyCount, clusteredTimestamps, onStatsChange]);
 
   // Mutually exclusive empty states: "nothing visited" wins — clearing filters
   // would not help when the remaining files simply have no visit time.

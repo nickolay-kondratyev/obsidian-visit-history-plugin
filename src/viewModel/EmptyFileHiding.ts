@@ -12,6 +12,15 @@ export interface EmptyFileHidingResult {
  */
 export class EmptyFileHiding {
   /**
+   * Header notice text for `hiddenCount` empty files hidden in the current
+   * view, e.g. "3 empty files hidden" / "1 empty file hidden". Callers show
+   * no notice at 0.
+   */
+  static hiddenNoticeText(hiddenCount: number): string {
+    return hiddenCount === 1 ? '1 empty file hidden' : `${hiddenCount} empty files hidden`;
+  }
+
+  /**
    * Returns a copy of `root` without empty leaves; folders left empty are
    * dropped recursively, the root itself always survives (possibly childless).
    * `hiddenCount` lets the view tell "all files here are empty" apart from

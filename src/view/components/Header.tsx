@@ -1,6 +1,7 @@
 import { FIELD_LABELS, type ColorMode, type HeatField } from '../constants';
 import type { FilterTerm } from '../../viewModel/heatmapConfig';
 import type { ClusteredTimestamps } from '../../viewModel/ClusteredTimestampsRule';
+import { EmptyFileHiding } from '../../viewModel/EmptyFileHiding';
 import { FilterGroup } from './header/FilterGroup';
 import { InfoIcon, SettingsIcon, ZoomResetIcon } from './icons';
 
@@ -31,6 +32,10 @@ interface HeaderProps {
    * sizing). 0 = no banner.
    */
   hiddenNoVisitCount: number;
+  /** Empty files in the current view hidden by "Hide empty files". 0 = no notice. */
+  hiddenEmptyCount: number;
+  /** Turns off "Hide empty files" — the empty-files notice's "Show" action. */
+  onShowEmptyFiles: () => void;
   /** The current view's color-field timestamps are clustered (e.g. after a sync); undefined = no banner. */
   clusteredTimestamps: ClusteredTimestamps | undefined;
   /** Shows a "Restore from git" button beside the clustered-timestamps banner; undefined = no button. */
@@ -58,7 +63,8 @@ function clusteredTimestampsText({ field, sharedCount, totalCount }: ClusteredTi
 /**
  * Top bar — actions only (info lives in the info popover):
  * breadcrumb · filter group (icon + term chips) · field selector ·
- * clustered-timestamps banner · hidden-notes banner (visit-time sizing) · zoom reset · info · config.
+ * clustered-timestamps banner · hidden-notes banner (visit-time sizing) ·
+ * empty-files notice + Show · zoom reset · info · config.
  * Pure presentational — no state; popovers render as App-level siblings.
  */
 export function Header({
@@ -72,6 +78,8 @@ export function Header({
   onBack,
   onResetZoom,
   hiddenNoVisitCount,
+  hiddenEmptyCount,
+  onShowEmptyFiles,
   clusteredTimestamps,
   onRestoreFromGit,
 }: HeaderProps) {
@@ -128,6 +136,25 @@ export function Header({
         >
           {hiddenNotesLabel(hiddenNoVisitCount)} hidden · no visit history
         </span>
+      )}
+      {hiddenEmptyCount > 0 && (
+        <>
+          <span
+            className="hdr-hidden-banner hdr-empty-hidden-banner"
+            role="status"
+            title={`${EmptyFileHiding.hiddenNoticeText(hiddenEmptyCount)} in this view (Hide empty files is on)`}
+          >
+            {EmptyFileHiding.hiddenNoticeText(hiddenEmptyCount)}
+          </span>
+          <button
+            type="button"
+            className="header-btn hdr-show-empty-btn"
+            onClick={onShowEmptyFiles}
+            title="Turn off Hide empty files"
+          >
+            Show
+          </button>
+        </>
       )}
       <button
         type="button"

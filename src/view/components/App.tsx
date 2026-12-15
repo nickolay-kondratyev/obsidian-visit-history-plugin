@@ -97,7 +97,7 @@ export function App({
   /** The single open header panel — at most one popover/panel at a time. */
   const [openPanel, setOpenPanel] = useState<HeaderPanel | null>(null);
   const [stats, setStats] = useState<TreemapStats>(
-    { files: 0, folders: 0, size: '—', hiddenNoVisitCount: 0, clusteredTimestamps: undefined },
+    { files: 0, folders: 0, size: '—', hiddenNoVisitCount: 0, hiddenEmptyCount: 0, clusteredTimestamps: undefined },
   );
 
   /** Applies a config change AND writes it through to the persistent store. */
@@ -316,6 +316,8 @@ export function App({
           // Stats bubble up one effect late — gate on the LIVE mode so the
           // banner never lingers for a frame after switching to content size.
           hiddenNoVisitCount={config.sizeBy === 'visitTime' ? stats.hiddenNoVisitCount : 0}
+          hiddenEmptyCount={config.hideEmptyFiles ? stats.hiddenEmptyCount : 0}
+          onShowEmptyFiles={showEmptyFiles}
           clusteredTimestamps={clusteredTimestamps}
           onRestoreFromGit={
             clusteredTimestamps && ClusteredTimestampsRule.offersGitRestore(clusteredTimestamps)
