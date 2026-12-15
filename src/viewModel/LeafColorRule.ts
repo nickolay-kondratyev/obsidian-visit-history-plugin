@@ -1,18 +1,18 @@
 import { color as d3Color } from 'd3-color';
 import { interpolateRgb } from 'd3-interpolate';
 import type { VaultNode } from '../core/data/VaultNode';
-import type { HeatmapConfig } from './heatmapConfig';
+import { MS_PER_AGE_UNIT, type HeatmapConfig } from './heatmapConfig';
 import { GRADIENTS, TYPE_C, type ColorMode, type GradientKey, type HeatField, type TypeColors } from '../view/constants';
 
-const MS_PER_HOUR = 3_600_000;
-
-/** The heatmap color settings a leaf's base color depends on (hour thresholds as plain numbers). */
+/** The heatmap color settings a leaf's base color depends on (unit-agnostic ms thresholds). */
 export interface LeafColorSettings {
   readonly colorMode: ColorMode;
   readonly gradKey: GradientKey;
   readonly field: HeatField;
-  readonly hotHours: number;
-  readonly coldHours: number;
+  /** Age (ms) up to which a file gets the full hot color. */
+  readonly hotMs: number;
+  /** Age (ms) from which a file gets the full cold color. */
+  readonly coldMs: number;
 }
 
 /** A leaf's un-hovered color. */
@@ -37,14 +37,16 @@ export class LeafColorRule {
   /** Type-mode colors for a file type with no TYPE_C entry. */
   static readonly UNKNOWN_TYPE_COLORS: TypeFillColors = { fill: '#555555', hover: '#777777' };
 
-  /** The color settings of a heatmap config (hour thresholds = the sliders' current values). */
+  /** The color settings of a heatmap config (thresholds = the ACTIVE unit's slider values, in ms). */
   static settingsOf(config: HeatmapConfig): LeafColorSettings {
+    const msPerUnit = MS_PER_AGE_UNIT[config.ageUnit];
+    const thresholds = config.ageThresholds[config.ageUnit];
     return {
       colorMode: config.colorMode,
       gradKey: config.gradKey,
       field: config.field,
-      hotHours: config.hotHours.value,
-      coldHours: config.coldHours.value,
+      hotMs: thresholds.hot.value * msPerUnit,
+      coldMs: thresholds.cold.value * msPerUnit,
     };
   }
 
@@ -53,7 +55,7 @@ export class LeafColorRule {
     const hasData = LeafColorRule.hasData(leaf, settings.colorMode, settings.field);
     if (settings.colorMode === 'heatmap') {
       const ts = leaf[settings.field];
-      return { fill: LeafColorRule.heatColor(ts, settings.gradKey, settings.hotHours, settings.coldHours, nowMs), hasData };
+      return { fill: LeafColorRule.heatColor(ts, settings.gradKey, settings.hotMs, settings.coldMs, nowMs), hasData };
     }
     return { fill: LeafColorRule.typeColors(leaf.type).fill, hasData };
   }
@@ -64,27 +66,27 @@ export class LeafColorRule {
   }
 
   /**
-   * Gradient color for a timestamp: hot within `hotHours`, cold from
-   * `coldHours`, interpolated in between; the nil color when there is no timestamp.
+   * Gradient color for a timestamp: hot within `hotMs` of age, cold from
+   * `coldMs`, interpolated in between; the nil color when there is no timestamp.
    * Always `#rrggbb`.
    */
   static heatColor(
     ts: number | null | undefined,
     gradKey: GradientKey,
-    hotHours: number,
-    coldHours: number,
+    hotMs: number,
+    coldMs: number,
     nowMs: number,
   ): string {
     const g = GRADIENTS[gradKey];
     if (ts == null) return g.nil;
 
-    const hoursOld = (nowMs - ts) / MS_PER_HOUR;
-    if (hoursOld <= hotHours) return g.hot;
-    if (hoursOld >= coldHours) return g.cold;
+    const ageMs = nowMs - ts;
+    if (ageMs <= hotMs) return g.hot;
+    if (ageMs >= coldMs) return g.cold;
 
     // interpolateRgb yields `rgb(r, g, b)` — normalized to hex (same color) so
     // every fill this rule returns has ONE format.
-    const interpolated = interpolateRgb(g.hot, g.cold)((hoursOld - hotHours) / (coldHours - hotHours));
+    const interpolated = interpolateRgb(g.hot, g.cold)((ageMs - hotMs) / (coldMs - hotMs));
     return d3Color(interpolated)!.formatHex();
   }
 

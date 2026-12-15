@@ -10,7 +10,10 @@ describe('PluginHeatmapConfigStore', () => {
   function makeConfig(hotValue: number): HeatmapConfig {
     return {
       ...DEFAULT_HEATMAP_CONFIG,
-      hotHours: { ...DEFAULT_HEATMAP_CONFIG.hotHours, value: hotValue },
+      ageThresholds: {
+        ...DEFAULT_HEATMAP_CONFIG.ageThresholds,
+        days: { ...DEFAULT_HEATMAP_CONFIG.ageThresholds.days, hot: { value: hotValue, min: 1, max: 100 } },
+      },
     };
   }
 
@@ -60,7 +63,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the debounce window elapses
       vi.runAllTimers();
       // THEN the settings hold the new config and were saved once
-      expect(host.settings.heatmap.hotHours.value).toBe(30);
+      expect(host.settings.heatmap.ageThresholds.days.hot.value).toBe(30);
       expect(saveSettings).toHaveBeenCalledTimes(1);
     });
 
@@ -73,7 +76,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the debounce window elapses
       vi.runAllTimers();
       // THEN only the last config was written, once
-      expect(host.settings.heatmap.hotHours.value).toBe(30);
+      expect(host.settings.heatmap.ageThresholds.days.hot.value).toBe(30);
       expect(saveSettings).toHaveBeenCalledTimes(1);
     });
   });
@@ -86,7 +89,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the plugin unloads
       unloadCallbacks.forEach(cb => cb());
       // THEN the pending config was persisted
-      expect(host.settings.heatmap.hotHours.value).toBe(42);
+      expect(host.settings.heatmap.ageThresholds.days.hot.value).toBe(42);
     });
 
     it('should not write on unload when nothing is pending', () => {
@@ -102,15 +105,15 @@ describe('PluginHeatmapConfigStore', () => {
   describe('onConfigApplied', () => {
     it('should run AFTER the debounced config landed in the settings', () => {
       // GIVEN a store whose callback captures the settings at call time
-      let seenHotDays: number | undefined;
+      let seenHotValue: number | undefined;
       const store = new PluginHeatmapConfigStore(host, () => {
-        seenHotDays = host.settings.heatmap.hotHours.value;
+        seenHotValue = host.settings.heatmap.ageThresholds.days.hot.value;
       });
       store.save(makeConfig(30));
       // WHEN the debounce window elapses
       vi.runAllTimers();
       // THEN the callback already saw the new config
-      expect(seenHotDays).toBe(30);
+      expect(seenHotValue).toBe(30);
     });
 
     it('should not run WHILE a save is still inside its debounce window', () => {

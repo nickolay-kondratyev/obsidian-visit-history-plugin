@@ -31,8 +31,8 @@ export const TYPE_C: Record<string, TypeColors> = {
 };
 
 // ── Heatmap gradients ──────────────────────────────────────────────────────
-// hot  = color applied to newest files (≤ hotHours old)
-// cold = color applied to oldest files (≥ coldHours old)
+// hot  = color applied to newest files (≤ hotMs old)
+// cold = color applied to oldest files (≥ coldMs old)
 // nil  = color for null/missing timestamp ("no data")
 
 export interface GradientDef {

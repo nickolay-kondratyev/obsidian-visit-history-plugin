@@ -55,8 +55,8 @@ interface TreemapVizProps {
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
-  hotHours: number;
-  coldHours: number;
+  hotMs: number;
+  coldMs: number;
   /** Active tile sizing (mode, curve, plain per-type factors). */
   sizing: TileSizing;
   onStatsChange: (stats: TreemapStats) => void;
@@ -147,8 +147,8 @@ export function TreemapViz({
   colorMode,
   gradKey,
   field,
-  hotHours,
-  coldHours,
+  hotMs,
+  coldMs,
   sizing,
   onStatsChange,
   onFolderClick,
@@ -477,8 +477,8 @@ export function TreemapViz({
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}
-                  hotHours={hotHours}
-                  coldHours={coldHours}
+                  hotMs={hotMs}
+                  coldMs={coldMs}
                   zoomScale={zoomScale}
                   labelLayout={labelLayout}
                   onClick={handleFolderNodeClick}
@@ -493,8 +493,8 @@ export function TreemapViz({
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}
-                  hotHours={hotHours}
-                  coldHours={coldHours}
+                  hotMs={hotMs}
+                  coldMs={coldMs}
                   onPointerMove={e => handleLeafMove(e, d, i)}
                   onPointerLeave={handleLeafLeave}
                   zoomScale={zoomScale}

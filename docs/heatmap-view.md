@@ -249,9 +249,13 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 
 ## Heatmap coloring
 
-- `heatColor(ts)`: newer than `hotHours` → hot color; older than `coldHours` →
+- `heatColor(ts)`: newer than `hotMs` → hot color; older than `coldMs` →
   cold color; in between → RGB interpolation; `null` timestamp → `nil` color
   at reduced opacity ("no data").
+- Thresholds come from the config panel's age unit (minutes / hours / days,
+  default days). Each unit keeps its own hot/cold sliders (values + editable
+  bounds); switching units never converts or overwrites another unit's.
+  `LeafColorRule.settingsOf` converts the active unit to ms (`MS_PER_AGE_UNIT`).
 - **Clustered-timestamps banner**: sync tools stamp every downloaded file
   with the download time (modified AND created; visit history never syncs),
   so a freshly synced vault renders in one uniform color. When the laid-out

@@ -540,7 +540,8 @@ body.theme-light .vault-heatmap-view {
   position: absolute;
   top: 42px;
   right: 0;
-  width: 236px;
+  /* Room for 4–5 digit minute bounds beside the slider; never wider than the pane. */
+  width: min(300px, 100%);
   background: var(--vt-surface);
   border-left: 1px solid var(--vt-border);
   border-bottom: 1px solid var(--vt-border);
@@ -752,7 +753,7 @@ body.theme-light .vault-heatmap-view {
    it out-specifies Obsidian's `.is-mobile input[type="text"] { width: 100% }`, which
    otherwise widens each bound to the full row and squeezes the range track to 0px. */
 .vault-heatmap-view .slider-track-row .bound-input {
-  width: 34px;
+  width: 42px;
   flex-shrink: 0;
   background: var(--vt-bg);
   border: 1px solid var(--vt-border);

@@ -64,14 +64,41 @@ export interface SizeModeConfig {
   scales: Record<string, BoundedValue>;
 }
 
+// ── Color age thresholds ─────────────────────────────────────────────────────
+
+/** The time unit the hot/cold color threshold sliders are expressed in. */
+export const AGE_UNITS = ['minutes', 'hours', 'days'] as const;
+export type AgeUnit = (typeof AGE_UNITS)[number];
+
+/** Milliseconds in one {@link AgeUnit} — the ONE unit → ms conversion table. */
+export const MS_PER_AGE_UNIT: Record<AgeUnit, number> = {
+  minutes: 60_000,
+  hours: 3_600_000,
+  days: 86_400_000,
+};
+
+/**
+ * One unit's hot/cold threshold sliders. Invariant (enforced by
+ * {@link HeatmapConfigSanitizer} and the UI): `hot.value < cold.value`.
+ */
+export interface AgeThresholds {
+  /** Files newer than this many units get the full "hot" color. */
+  hot: BoundedValue;
+  /** Files older than this many units get the full "cold" color. */
+  cold: BoundedValue;
+}
+
 export interface HeatmapConfig {
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
-  /** Files newer than this many hours get the full "hot" color. */
-  hotHours: BoundedValue;
-  /** Files older than this many hours get the full "cold" color. */
-  coldHours: BoundedValue;
+  /** Unit of the ACTIVE hot/cold threshold sliders. */
+  ageUnit: AgeUnit;
+  /**
+   * Hot/cold sliders per unit (values + editable bounds). Switching units
+   * shows that unit's own saved sliders — values are never converted.
+   */
+  ageThresholds: Record<AgeUnit, AgeThresholds>;
   /** Active tile sizing mode. */
   sizeBy: SizeBy;
   /** Curve + scales per sizing mode; switching modes never touches the other's values. */
@@ -82,16 +109,28 @@ export interface HeatmapConfig {
 
 /** Absolute floor for a scale slider's min bound — 0 would zero cell areas. */
 export const SCALE_HARD_MIN = 0.01;
-/** Absolute floor for an hour-threshold slider's min bound. */
-export const HOURS_HARD_MIN = 1;
+/** Absolute floor for an age-threshold slider's min bound (in its unit). */
+export const AGE_THRESHOLD_HARD_MIN = 1;
 
 export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
   colorMode: 'heatmap',
   gradKey: 'nature',
   field: 'lastModifiedAt',
-  // Same thresholds as the former day-based defaults (3 d / 21 d).
-  hotHours: { value: 72, min: 1, max: 360 },
-  coldHours: { value: 504, min: 168, max: 1440 },
+  ageUnit: 'days',
+  ageThresholds: {
+    minutes: {
+      hot: { value: 30, min: 1, max: 240 },
+      cold: { value: 240, min: 30, max: 1440 },
+    },
+    hours: {
+      hot: { value: 72, min: 1, max: 360 },
+      cold: { value: 504, min: 168, max: 1440 },
+    },
+    days: {
+      hot: { value: 3, min: 1, max: 15 },
+      cold: { value: 21, min: 7, max: 60 },
+    },
+  },
   sizeBy: 'contentSize',
   sizing: {
     contentSize: {
@@ -119,9 +158,7 @@ export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
 // ── Boundary validation ──────────────────────────────────────────────────────
 
 /** Keys of older persisted shapes that are still READ on upgrade (never written). */
-type LegacyHeatmapConfigKey = 'scales' | 'hotDays' | 'coldDays';
-
-const HOURS_PER_DAY = 24;
+type LegacyHeatmapConfigKey = 'scales' | 'hotDays' | 'coldDays' | 'hotHours' | 'coldHours';
 
 /**
  * Boundary validation for the persisted heatmap config: data.json is
@@ -137,34 +174,47 @@ export class HeatmapConfigSanitizer {
       colorMode: HeatmapConfigSanitizer.oneOf(r.colorMode, COLOR_MODES, d.colorMode),
       gradKey: HeatmapConfigSanitizer.oneOf(r.gradKey, GRADIENT_KEYS, d.gradKey),
       field: HeatmapConfigSanitizer.oneOf(r.field, HEAT_FIELDS, d.field),
-      hotHours: HeatmapConfigSanitizer.sanitizeBounded(
-        r.hotHours ?? HeatmapConfigSanitizer.legacyDaysToHours(r.hotDays), d.hotHours, HOURS_HARD_MIN),
-      coldHours: HeatmapConfigSanitizer.sanitizeBounded(
-        r.coldHours ?? HeatmapConfigSanitizer.legacyDaysToHours(r.coldDays), d.coldHours, HOURS_HARD_MIN),
+      ageUnit: HeatmapConfigSanitizer.oneOf(r.ageUnit, AGE_UNITS, d.ageUnit),
+      ageThresholds: HeatmapConfigSanitizer.sanitizeAgeThresholds(r.ageThresholds, {
+        days: { hot: r.hotDays, cold: r.coldDays },
+        hours: { hot: r.hotHours, cold: r.coldHours },
+      }),
       sizeBy: HeatmapConfigSanitizer.oneOf(r.sizeBy, SIZE_BY_MODES, d.sizeBy),
       sizing: HeatmapConfigSanitizer.sanitizeSizing(r.sizing, r.scales),
       filterTerms: HeatmapConfigSanitizer.sanitizeFilterTerms(r.filterTerms),
     };
-    // Cross-invariant: hot must stay strictly below cold or the gradient
-    // interpolation range collapses. Reset both rather than guessing intent.
-    if (config.hotHours.value >= config.coldHours.value) {
-      config.hotHours = { ...d.hotHours };
-      config.coldHours = { ...d.coldHours };
-    }
     return config;
   }
 
   /**
-   * LEGACY read (cleanup after 2027-June): the hot/cold thresholds were
-   * day-based (`hotDays`/`coldDays`). Converts a persisted day slider to
-   * hours so upgrading users keep their colors. Non-numeric fields pass
-   * through unchanged — sanitizeBounded then falls back per field.
+   * Every unit gets its own sliders. LEGACY read (cleanup after 2027-June):
+   * before per-unit thresholds, a single pair lived in top-level
+   * `hotDays`/`coldDays` (→ the `days` slot as-is) or, from 1.0.29,
+   * `hotHours`/`coldHours` (→ the `hours` slot). The new per-unit entry wins.
    */
-  private static legacyDaysToHours(raw: unknown): unknown {
-    if (!HeatmapConfigSanitizer.isObject(raw)) return undefined;
-    const toHours = (v: unknown): unknown =>
-      HeatmapConfigSanitizer.isFinite(v) ? v * HOURS_PER_DAY : v;
-    return { value: toHours(raw['value']), min: toHours(raw['min']), max: toHours(raw['max']) };
+  private static sanitizeAgeThresholds(
+    raw: unknown,
+    legacy: Partial<Record<AgeUnit, { hot: unknown; cold: unknown }>>,
+  ): Record<AgeUnit, AgeThresholds> {
+    const r = HeatmapConfigSanitizer.asRecord(raw);
+    const pairOf = (unit: AgeUnit): AgeThresholds => {
+      const rawUnit = r[unit];
+      return HeatmapConfigSanitizer.sanitizeAgeThresholdPair(
+        HeatmapConfigSanitizer.isObject(rawUnit) ? rawUnit : legacy[unit],
+        DEFAULT_HEATMAP_CONFIG.ageThresholds[unit],
+      );
+    };
+    return { minutes: pairOf('minutes'), hours: pairOf('hours'), days: pairOf('days') };
+  }
+
+  private static sanitizeAgeThresholdPair(raw: unknown, fallback: AgeThresholds): AgeThresholds {
+    const r = HeatmapConfigSanitizer.asRecord(raw);
+    const hot = HeatmapConfigSanitizer.sanitizeBounded(r['hot'], fallback.hot, AGE_THRESHOLD_HARD_MIN);
+    const cold = HeatmapConfigSanitizer.sanitizeBounded(r['cold'], fallback.cold, AGE_THRESHOLD_HARD_MIN);
+    // Cross-invariant: hot must stay strictly below cold or the gradient
+    // interpolation range collapses. Reset the pair rather than guessing intent.
+    if (hot.value >= cold.value) return { hot: { ...fallback.hot }, cold: { ...fallback.cold } };
+    return { hot, cold };
   }
 
   private static oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

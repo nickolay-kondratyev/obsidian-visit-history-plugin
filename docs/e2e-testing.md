@@ -23,7 +23,9 @@ the heatmap canvas in Obsidian's mobile UI panning without opening the side draw
 (`heatmapMobileSwipe.e2e.ts`; `ObsidianHarness.emulateMobile`),
 heatmap tile labels for many long Chinese + Latin names
 (`heatmapLabelsScreenshot.e2e.ts` — journey assert only; writes fitted + zoomed
-screenshots to the git-ignored `.out/` for human review), and the heatmap's
+screenshots to the git-ignored `.out/` for human review), the config panel's age unit
+keeping an edited minute bound across a switch to days and back
+(`heatmapConfigAgeUnit.e2e.ts`; writes wide + narrow panel screenshots to `.out/`), and the heatmap's
 clustered-timestamps banner — shown on a vault whose notes share one modified time, absent
 when the times are spread (`heatmapClusteredTimestamps.e2e.ts`), and its "Restore from git"
 button — a synced git vault ends with commit times on disk and in `TFile.stat.mtime`, content

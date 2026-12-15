@@ -3,12 +3,14 @@ import { color as d3Color } from 'd3-color';
 import { LeafColorRule, type LeafColorSettings } from './LeafColorRule';
 import { GRADIENTS, TYPE_C } from '../view/constants';
 import type { VaultNode } from '../core/data/VaultNode';
-import { DEFAULT_HEATMAP_CONFIG } from './heatmapConfig';
+import { DEFAULT_HEATMAP_CONFIG, type AgeUnit, type HeatmapConfig } from './heatmapConfig';
 
 const MS_PER_HOUR = 3_600_000;
 const NOW_MS = Date.UTC(2026, 9, 22, 12, 0, 0);
 const HOT_HOURS = 10;
 const COLD_HOURS = 30;
+const HOT_MS = HOT_HOURS * MS_PER_HOUR;
+const COLD_MS = COLD_HOURS * MS_PER_HOUR;
 /** Exactly halfway between HOT_HOURS and COLD_HOURS → interpolation t = 0.5. */
 const MIDPOINT_HOURS = 20;
 /** nature hot #1db954 and cold #1a3a7a averaged per channel (rounded): (28, 122, 103). */
@@ -37,8 +39,8 @@ const HEATMAP: LeafColorSettings = {
   colorMode: 'heatmap',
   gradKey: 'nature',
   field: 'lastModifiedAt',
-  hotHours: HOT_HOURS,
-  coldHours: COLD_HOURS,
+  hotMs: HOT_MS,
+  coldMs: COLD_MS,
 };
 const TYPE: LeafColorSettings = { ...HEATMAP, colorMode: 'type' };
 
@@ -131,18 +133,18 @@ describe('LeafColorRule', () => {
   });
 
   describe('heatColor', () => {
-    it('should return the hot color AT exactly hotHours', () => {
-      // GIVEN a stamp exactly hotHours old
+    it('should return the hot color AT exactly hotMs of age', () => {
+      // GIVEN a stamp exactly HOT_MS old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(HOT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(HOT_HOURS), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is still hot (inclusive boundary)
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
 
-    it('should return the cold color AT exactly coldHours', () => {
-      // GIVEN a stamp exactly coldHours old
+    it('should return the cold color AT exactly coldMs of age', () => {
+      // GIVEN a stamp exactly COLD_MS old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(COLD_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(COLD_HOURS), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is cold (inclusive boundary)
       expect(fill).toBe(GRADIENTS.nature.cold);
     });
@@ -150,7 +152,7 @@ describe('LeafColorRule', () => {
     it('should return the hot color for a future stamp (clock skew)', () => {
       // GIVEN a stamp one hour in the future
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(-1), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(-1), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is hot
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
@@ -158,7 +160,7 @@ describe('LeafColorRule', () => {
     it('should interpolate linearly between hot and cold AT the midpoint', () => {
       // GIVEN a stamp halfway between the thresholds
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is the per-channel average of hot and cold
       expect(d3Color(fill)?.formatHex()).toBe(NATURE_MIDPOINT_HEX);
     });
@@ -166,23 +168,23 @@ describe('LeafColorRule', () => {
     it('should return the interpolated color as #rrggbb', () => {
       // GIVEN a stamp between the thresholds
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is a 6-digit hex color
       expect(fill).toMatch(HEX_COLOR_RE);
     });
 
-    it('should return the hot color WHEN the stamp is within hotHours', () => {
+    it('should return the hot color WHEN the stamp is within hotMs', () => {
       // GIVEN a stamp one hour old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(1), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(1), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is hot
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
 
-    it('should return the cold color WHEN the stamp is beyond coldHours', () => {
+    it('should return the cold color WHEN the stamp is beyond coldMs', () => {
       // GIVEN a stamp 500 hours old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(hoursAgo(500), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(500), 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is cold
       expect(fill).toBe(GRADIENTS.nature.cold);
     });
@@ -190,7 +192,7 @@ describe('LeafColorRule', () => {
     it('should return the nil color for a null stamp', () => {
       // GIVEN a null stamp (never visited)
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(null, 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(null, 'nature', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is the nil color
       expect(fill).toBe(GRADIENTS.nature.nil);
     });
@@ -198,25 +200,61 @@ describe('LeafColorRule', () => {
     it('should return the nil color for an undefined stamp', () => {
       // GIVEN no stamp at all
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(undefined, 'mono', HOT_HOURS, COLD_HOURS, NOW_MS);
+      const fill = LeafColorRule.heatColor(undefined, 'mono', HOT_MS, COLD_MS, NOW_MS);
       // THEN it is the nil color
       expect(fill).toBe(GRADIENTS.mono.nil);
     });
   });
 
   describe('settingsOf', () => {
-    it('should take the hour thresholds from the slider values', () => {
-      // GIVEN a heatmap config
+    function configIn(unit: AgeUnit): HeatmapConfig {
+      return {
+        ...DEFAULT_HEATMAP_CONFIG,
+        ageUnit: unit,
+        ageThresholds: {
+          ...DEFAULT_HEATMAP_CONFIG.ageThresholds,
+          [unit]: { hot: { value: 2, min: 1, max: 10 }, cold: { value: 5, min: 3, max: 20 } },
+        },
+      };
+    }
+
+    it('should pass the color mode, gradient and field through', () => {
+      // GIVEN the default config
       // WHEN extracting its color settings
-      const settings = LeafColorRule.settingsOf(DEFAULT_HEATMAP_CONFIG);
-      // THEN the thresholds are the sliders' current values
-      expect(settings).toEqual({
+      const { colorMode, gradKey, field } = LeafColorRule.settingsOf(DEFAULT_HEATMAP_CONFIG);
+      // THEN they mirror the config
+      expect({ colorMode, gradKey, field }).toEqual({
         colorMode: DEFAULT_HEATMAP_CONFIG.colorMode,
         gradKey: DEFAULT_HEATMAP_CONFIG.gradKey,
         field: DEFAULT_HEATMAP_CONFIG.field,
-        hotHours: DEFAULT_HEATMAP_CONFIG.hotHours.value,
-        coldHours: DEFAULT_HEATMAP_CONFIG.coldHours.value,
       });
+    });
+
+    it('should convert MINUTE thresholds to ms', () => {
+      // GIVEN hot 2 / cold 5 minutes
+      // WHEN extracting
+      const { hotMs, coldMs } = LeafColorRule.settingsOf(configIn('minutes'));
+      // THEN they are in ms
+      expect({ hotMs, coldMs }).toEqual({ hotMs: 2 * 60_000, coldMs: 5 * 60_000 });
+    });
+
+    it('should convert HOUR thresholds to ms', () => {
+      const { hotMs, coldMs } = LeafColorRule.settingsOf(configIn('hours'));
+      expect({ hotMs, coldMs }).toEqual({ hotMs: 2 * MS_PER_HOUR, coldMs: 5 * MS_PER_HOUR });
+    });
+
+    it('should convert DAY thresholds to ms', () => {
+      const { hotMs, coldMs } = LeafColorRule.settingsOf(configIn('days'));
+      expect({ hotMs, coldMs }).toEqual({ hotMs: 2 * 24 * MS_PER_HOUR, coldMs: 5 * 24 * MS_PER_HOUR });
+    });
+
+    it('should ignore the sliders of the inactive units', () => {
+      // GIVEN minutes active with default minute sliders, custom day sliders
+      const config: HeatmapConfig = { ...configIn('days'), ageUnit: 'minutes' };
+      // WHEN extracting
+      const { hotMs } = LeafColorRule.settingsOf(config);
+      // THEN the minute slider is used
+      expect(hotMs).toBe(DEFAULT_HEATMAP_CONFIG.ageThresholds.minutes.hot.value * 60_000);
     });
   });
 

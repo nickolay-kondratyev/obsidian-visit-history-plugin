@@ -4,9 +4,29 @@ import {
   GRADIENT_KEYS,
   type GradientKey,
 } from '../../constants';
-import { HOURS_HARD_MIN, type BoundedValue, type HeatmapConfig } from '../../../viewModel/heatmapConfig';
+import {
+  AGE_THRESHOLD_HARD_MIN,
+  type AgeThresholds,
+  type AgeUnit,
+  type BoundedValue,
+  type HeatmapConfig,
+} from '../../../viewModel/heatmapConfig';
 import { RadioGroup } from './RadioGroup';
 import { RangeSlider } from './RangeSlider';
+import { SegmentedToggle } from './SegmentedToggle';
+
+const AGE_UNIT_OPTIONS: readonly { value: AgeUnit; label: string; title: string }[] = [
+  { value: 'minutes', label: 'Minutes', title: 'Hot/cold thresholds in minutes' },
+  { value: 'hours', label: 'Hours', title: 'Hot/cold thresholds in hours' },
+  { value: 'days', label: 'Days', title: 'Hot/cold thresholds in days' },
+];
+
+/** Singular unit word, for "1 day" vs "3 days". */
+const AGE_UNIT_SINGULAR: Record<AgeUnit, string> = {
+  minutes: 'minute',
+  hours: 'hour',
+  days: 'day',
+};
 
 interface HeatmapOptionsProps {
   config: HeatmapConfig;
@@ -14,8 +34,9 @@ interface HeatmapOptionsProps {
 }
 
 /**
- * Heatmap configuration: timestamp field, gradient radio group, hot/cold
- * threshold sliders (with editable bounds). Fully controlled — no internal
+ * Heatmap configuration: timestamp field, gradient radio group, age unit and
+ * hot/cold threshold sliders (with editable bounds) of that unit — the other
+ * units' sliders stay saved, untouched. Fully controlled — no internal
  * state; changes flow up via onConfigChange.
  */
 export function HeatmapOptions({ config, onConfigChange }: HeatmapOptionsProps) {
@@ -24,16 +45,28 @@ export function HeatmapOptions({ config, onConfigChange }: HeatmapOptionsProps) 
   const hotColor = config.gradKey === 'mono' ? '#888888' : g.hot;
   const coldColor = config.gradKey === 'mono' ? '#666666' : g.cold;
 
+  const unit = config.ageUnit;
+  const active = config.ageThresholds[unit];
+
+  function formatAge(value: number): string {
+    return `${value} ${value === 1 ? AGE_UNIT_SINGULAR[unit] : unit}`;
+  }
+
+  /** Writes to the ACTIVE unit's thresholds only. */
+  function onActiveThresholdsChange(partial: Partial<AgeThresholds>): void {
+    onConfigChange({ ageThresholds: { ...config.ageThresholds, [unit]: { ...active, ...partial } } });
+  }
+
   // Cross-invariant hot < cold: clamp the moved slider's VALUE against the
   // other one (bounds stay as the user set them).
   function onHotChange(range: BoundedValue): void {
-    const value = Math.max(Math.min(range.value, config.coldHours.value - 1), range.min);
-    onConfigChange({ hotHours: { ...range, value } });
+    const value = Math.max(Math.min(range.value, active.cold.value - 1), range.min);
+    onActiveThresholdsChange({ hot: { ...range, value } });
   }
 
   function onColdChange(range: BoundedValue): void {
-    const value = Math.min(Math.max(range.value, config.hotHours.value + 1), range.max);
-    onConfigChange({ coldHours: { ...range, value } });
+    const value = Math.min(Math.max(range.value, active.hot.value + 1), range.max);
+    onActiveThresholdsChange({ cold: { ...range, value } });
   }
 
   return (
@@ -66,22 +99,34 @@ export function HeatmapOptions({ config, onConfigChange }: HeatmapOptionsProps) 
         ))}
       </select>
 
+      <div className="cfg-label" style={{ marginBottom: '6px' }}>
+        Age unit
+      </div>
+      <SegmentedToggle
+        ariaLabel="Age unit"
+        options={AGE_UNIT_OPTIONS}
+        value={unit}
+        onChange={u => onConfigChange({ ageUnit: u })}
+      />
+      {/* key={unit}: remount per unit so a bound input's draft never leaks into another unit. */}
       <RangeSlider
+        key={`hot-${unit}`}
         label={<span style={{ color: hotColor }}>hot / new</span>}
-        valueText={`${config.hotHours.value} hours`}
-        title="Files newer than this many hours get the hot color"
-        range={config.hotHours}
+        valueText={formatAge(active.hot.value)}
+        title={`Files newer than this many ${unit} get the hot color`}
+        range={active.hot}
         step={1}
-        hardMin={HOURS_HARD_MIN}
+        hardMin={AGE_THRESHOLD_HARD_MIN}
         onChange={onHotChange}
       />
       <RangeSlider
+        key={`cold-${unit}`}
         label={<span style={{ color: coldColor }}>cold / old</span>}
-        valueText={`${config.coldHours.value} hours`}
-        title="Files older than this many hours get the cold color"
-        range={config.coldHours}
+        valueText={formatAge(active.cold.value)}
+        title={`Files older than this many ${unit} get the cold color`}
+        range={active.cold}
         step={1}
-        hardMin={HOURS_HARD_MIN}
+        hardMin={AGE_THRESHOLD_HARD_MIN}
         onChange={onColdChange}
       />
 

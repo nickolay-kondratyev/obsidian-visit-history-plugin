@@ -16,6 +16,7 @@ import { findFolderTrail } from '../../viewModel/folderTrail';
 import { isWithinArchive } from '../../viewModel/pruneArchiveFolders';
 import type { TileSizing } from '../../viewModel/tileSize';
 import { ClusteredTimestampsRule } from '../../viewModel/ClusteredTimestampsRule';
+import { LeafColorRule } from '../../viewModel/LeafColorRule';
 
 interface AppProps {
   data: VaultNode;
@@ -187,6 +188,9 @@ export function App({
     updateConfig({ filterTerms: [] });
   }
 
+  // Thresholds of the ACTIVE age unit, unit-agnostic (ms) — LeafColorRule owns the conversion.
+  const { hotMs, coldMs } = LeafColorRule.settingsOf(config);
+
   // TreemapViz consumes the ACTIVE mode's sizing with plain per-type factors
   // — strip the slider bounds.
   const activeSizing = config.sizing[config.sizeBy];
@@ -331,8 +335,8 @@ export function App({
         colorMode={config.colorMode}
         gradKey={config.gradKey}
         field={config.field}
-        hotHours={config.hotHours.value}
-        coldHours={config.coldHours.value}
+        hotMs={hotMs}
+        coldMs={coldMs}
         sizing={tileSizing}
         onStatsChange={setStats}
         onFolderClick={handleFolderClick}
