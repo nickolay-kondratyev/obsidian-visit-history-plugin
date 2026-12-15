@@ -16,6 +16,7 @@ import type { IFileOpener } from '../../viewModel/FileOpener';
 import { pruneArchiveFolders } from '../../viewModel/pruneArchiveFolders';
 import { filterVaultTree, isFilterActive, type HeatmapTreeFilter } from '../../viewModel/filterVaultTree';
 import { partitionTreemapNodes, type TreemapPartition } from '../../viewModel/partitionTreemapNodes';
+import { EmptyFileHiding } from '../../viewModel/EmptyFileHiding';
 import { hideUnvisitedFiles, tileValue, type TileSizing } from '../../viewModel/tileSize';
 import { ClusteredTimestampsRule, type ClusteredTimestamps } from '../../viewModel/ClusteredTimestampsRule';
 import { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
@@ -52,6 +53,8 @@ interface TreemapVizProps {
   showArchived: boolean;
   /** Include-filter applied to the rendered subtree (OR across terms). */
   filter: HeatmapTreeFilter;
+  /** Hides empty files (and folders left empty) — HeatmapConfig.hideEmptyFiles. */
+  hideEmptyFiles: boolean;
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
@@ -76,6 +79,8 @@ interface TreemapVizProps {
   onClearFilters: () => void;
   /** Switches sizing to content size — the all-unvisited empty state's escape hatch. */
   onSizeByContent: () => void;
+  /** Turns off "Hide empty files" — the all-empty empty state's escape hatch. */
+  onShowEmptyFiles: () => void;
 }
 
 // ── Zoom limits ─────────────────────────────────────────────────────────────
@@ -144,6 +149,7 @@ export function TreemapViz({
   currentRoot,
   showArchived,
   filter,
+  hideEmptyFiles,
   colorMode,
   gradKey,
   field,
@@ -156,6 +162,7 @@ export function TreemapViz({
   registerResetZoom,
   onClearFilters,
   onSizeByContent,
+  onShowEmptyFiles,
 }: TreemapVizProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -234,15 +241,22 @@ export function TreemapViz({
   // an archive (file-explorer context menu) is the way to see its contents —
   // and within one, nothing is pruned (showArchived).
   const { sizeBy } = sizing;
-  const { tree: treeRoot, hiddenCount: hiddenNoVisitCount } = useMemo(() => {
+  const { treeRoot, hiddenNoVisitCount, hiddenEmptyCount } = useMemo(() => {
     const root = currentRoot ?? data;
-    // Filter composes AFTER archive pruning, hiding of zero-size (unvisited)
-    // files AFTER the filter — all pure tree copies; the stats/legend
-    // automatically reflect the result (they derive from layout), and the
-    // hidden count covers exactly the files the user would otherwise see.
+    // Filter composes AFTER archive pruning, empty-file hiding AFTER the
+    // filter, hiding of zero-size (unvisited) files LAST — all pure tree
+    // copies; the stats/legend automatically reflect the result (they derive
+    // from layout), and the hidden count covers exactly the files the user
+    // would otherwise see.
     const filtered = filterVaultTree(showArchived ? root : pruneArchiveFolders(root), filter);
-    return hideUnvisitedFiles(filtered, sizeBy);
-  }, [data, currentRoot, showArchived, filter, sizeBy]);
+    const nonEmpty = EmptyFileHiding.apply(filtered, hideEmptyFiles);
+    const visible = hideUnvisitedFiles(nonEmpty.tree, sizeBy);
+    return {
+      treeRoot: visible.tree,
+      hiddenNoVisitCount: visible.hiddenCount,
+      hiddenEmptyCount: nonEmpty.hiddenCount,
+    };
+  }, [data, currentRoot, showArchived, filter, hideEmptyFiles, sizeBy]);
 
   const layout = useMemo((): TreemapLayout | null => {
     const { w, h } = dims;
@@ -300,7 +314,11 @@ export function TreemapViz({
   // Mutually exclusive empty states: "nothing visited" wins — clearing filters
   // would not help when the remaining files simply have no visit time.
   const allHiddenByVisitTime = totals.files === 0 && hiddenNoVisitCount > 0;
-  const noFilterMatch = !allHiddenByVisitTime && isFilterActive(filter) && totals.files === 0;
+  // Before "no filter match": clearing filters would not help when the
+  // matching files are only hidden as empty.
+  const allHiddenAsEmpty = !allHiddenByVisitTime && totals.files === 0 && hiddenEmptyCount > 0;
+  const noFilterMatch =
+    !allHiddenByVisitTime && !allHiddenAsEmpty && isFilterActive(filter) && totals.files === 0;
 
   // ── Hover / tooltip handlers ──────────────────────────────────────────
   //
@@ -532,6 +550,19 @@ export function TreemapViz({
             title="Size tiles by file content size instead of visit time"
           >
             size by content
+          </button>
+        </div>
+      )}
+      {allHiddenAsEmpty && (
+        <div className="viz-empty">
+          <div className="viz-empty-msg">All files here are empty</div>
+          <button
+            type="button"
+            className="header-btn"
+            onClick={onShowEmptyFiles}
+            title="Turn off the hide empty files option"
+          >
+            show empty files
           </button>
         </div>
       )}

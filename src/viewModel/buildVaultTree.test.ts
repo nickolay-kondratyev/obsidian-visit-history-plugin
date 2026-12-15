@@ -12,11 +12,13 @@ function tracked(
   size = 10,
   totalFocusMs = 0,
   tags: string[] = [],
+  isEmpty = false,
 ): TrackedFile {
   return {
     file: makeTFile({ path, size, ctime: 100, mtime: 200 }),
     timeMetadata: { createdMs: 100, modifiedMs: 200, visitedMs, totalFocusMs },
     tags,
+    isEmpty,
   };
 }
 
@@ -113,6 +115,24 @@ describe('buildVaultTree', () => {
       const leaf = childNamed(root, 'd.excalidraw.md');
       // THEN no tags are shown
       expect(leaf.tags).toEqual([]);
+    });
+  });
+
+  describe('leaf emptiness', () => {
+    it('should mark the leaf empty WHEN the tracked file is empty', () => {
+      // GIVEN an empty note
+      const root = buildVaultTree(VAULT_NAME, [tracked('a.md', null, 0, 0, [], true)]);
+      // WHEN reading its leaf
+      // THEN it is marked empty
+      expect(childNamed(root, 'a.md').isEmpty).toBe(true);
+    });
+
+    it('should mark the leaf non-empty WHEN the tracked file has content', () => {
+      // GIVEN a note with content
+      const root = buildVaultTree(VAULT_NAME, [tracked('a.md')]);
+      // WHEN reading its leaf
+      // THEN it is not marked empty
+      expect(childNamed(root, 'a.md').isEmpty).toBe(false);
     });
   });
 });

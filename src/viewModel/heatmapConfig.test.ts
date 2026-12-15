@@ -49,6 +49,7 @@ describe('HeatmapConfigSanitizer', () => {
           { kind: 'path', text: 'projects' },
           { kind: 'content', text: 'TODO' },
         ],
+        hideEmptyFiles: true,
       };
       // WHEN sanitizing
       const config = HeatmapConfigSanitizer.sanitize(persisted);
@@ -220,6 +221,20 @@ describe('HeatmapConfigSanitizer', () => {
       // THEN the missing entry gets its default
       expect(config.sizing.contentSize.scales['excalidraw'])
         .toEqual(DEFAULT_HEATMAP_CONFIG.sizing.contentSize.scales['excalidraw']);
+    });
+
+    it('should default hideEmptyFiles to false WHEN missing', () => {
+      // GIVEN a persisted config from a plugin version without the option
+      const config = HeatmapConfigSanitizer.sanitize({});
+      // THEN empty files are shown
+      expect(config.hideEmptyFiles).toBe(false);
+    });
+
+    it('should fall back to the default hideEmptyFiles for a non-boolean value', () => {
+      // GIVEN a hand-edited string where a boolean should be
+      const config = HeatmapConfigSanitizer.sanitize({ hideEmptyFiles: 'true' });
+      // THEN the corrupt value is discarded
+      expect(config.hideEmptyFiles).toBe(false);
     });
 
     it('should default filterTerms to an empty list when missing', () => {

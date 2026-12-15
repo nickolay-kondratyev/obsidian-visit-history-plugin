@@ -97,9 +97,23 @@ across restarts and drill-down. `FilterTermOps` normalizes UI adds (trim,
 per-kind case-insensitive dedupe); `HeatmapConfigSanitizer` enforces the
 same rules at the data.json boundary.
 
+## Hide empty files
+
+Config panel "Files" → "Hide empty files" (`HeatmapConfig.hideEmptyFiles`,
+default off, sticky). "Empty" (`VaultUtil.isEmpty`, decided at the Obsidian
+boundary from metadataCache, no file read) = 0 bytes, OR a plain `.md` note
+whose sections are all frontmatter (`yaml`) or absent — a frontmatter-only
+note IS empty; no cache entry yet → shown. Canvas/Excalidraw: only 0 bytes
+counts (accepted gap). Pure `EmptyFileHiding.apply` composes after the filter
+(before visit-time hiding), so stats/legend reflect it; when it hides every
+file in view, the empty state says so and offers "show empty files" (instead
+of the misleading "no filter match"). A metadataCache `changed` or vault
+`modify` event refreshes when a file's emptiness (or tags) changed.
+
 `VaultNode` is a dual-purpose tree node: folders have `children`; leaves have
 `path`, `type` (`md`/`canvas`/`excalidraw`), `size`, the three timestamps,
-and `totalFocusMs` (summed closed focus sessions, all users/devices).
+`totalFocusMs` (summed closed focus sessions, all users/devices), `tags` and
+`isEmpty`.
 
 ## Component tree & state
 

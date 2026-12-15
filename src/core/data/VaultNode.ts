@@ -63,4 +63,11 @@ export interface VaultNode {
    * Excalidraw files. `undefined` on folder nodes.
    */
   tags?: readonly string[];
+
+  /**
+   * True when the file has no content worth showing (0 bytes, or a note whose
+   * body after the frontmatter is whitespace-only — see VaultUtil.isEmpty).
+   * Hidden by the heatmap's "Hide empty files" option. `undefined` on folders.
+   */
+  isEmpty?: boolean;
 }

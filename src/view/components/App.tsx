@@ -209,6 +209,10 @@ export function App({
     updateConfig({ sizeBy: 'contentSize' });
   }
 
+  function showEmptyFiles(): void {
+    updateConfig({ hideEmptyFiles: false });
+  }
+
   // ── Folder drill-down state (path-based — see component doc) ────────────
 
   /** Vault-relative folder path segments of the view root ([] = full vault). */
@@ -332,6 +336,7 @@ export function App({
         currentRoot={currentRoot}
         showArchived={showArchived}
         filter={treeFilter}
+        hideEmptyFiles={config.hideEmptyFiles}
         colorMode={config.colorMode}
         gradKey={config.gradKey}
         field={config.field}
@@ -344,6 +349,7 @@ export function App({
         registerResetZoom={registerResetZoom}
         onClearFilters={clearFilterTerms}
         onSizeByContent={sizeByContent}
+        onShowEmptyFiles={showEmptyFiles}
       />
     </>
   );

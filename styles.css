@@ -575,6 +575,20 @@ body.theme-light .vault-heatmap-view {
   gap: 6px;
 }
 
+.vault-heatmap-view .cfg-check {
+  cursor: pointer;
+}
+
+.vault-heatmap-view .cfg-check input {
+  margin: 0;
+}
+
+.vault-heatmap-view .cfg-hint {
+  font-size: 9px;
+  color: var(--vt-text-dim);
+  margin-top: 4px;
+}
+
 .vault-heatmap-view .cfg-pip {
   width: 6px;
   height: 6px;

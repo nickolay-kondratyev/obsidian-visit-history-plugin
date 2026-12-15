@@ -45,10 +45,13 @@ const SIZE_UNIT_LABELS: Record<SizeBy, string> = {
 
 const SCALE_STEP = 0.01;
 
+const HIDE_EMPTY_FILES_HINT = 'Notes with only frontmatter count as empty.';
+
 /**
  * Config panel: coloring mode toggle, heatmap options, and the "Size" section
  * (size-by toggle, size curve, per-type scale sliders of the ACTIVE mode —
- * the other mode's curve/scales stay saved, untouched).
+ * the other mode's curve/scales stay saved, untouched) and the "Files"
+ * section (hide empty files).
  * Fully controlled — all state owned by App (persisted between restarts).
  * Toggles visibility via CSS display.
  */
@@ -107,6 +110,19 @@ export function ConfigPanel({ open, config, onConfigChange }: ConfigPanelProps) 
           onChange={r => onActiveSizingChange({ scales: { ...active.scales, [type]: r } })}
         />
       ))}
+
+      <hr className="cfg-sep" />
+
+      <div className="cfg-h">Files</div>
+      <label className="cfg-label cfg-check">
+        <input
+          type="checkbox"
+          checked={config.hideEmptyFiles}
+          onChange={e => onConfigChange({ hideEmptyFiles: e.target.checked })}
+        />
+        Hide empty files
+      </label>
+      <div className="cfg-hint">{HIDE_EMPTY_FILES_HINT}</div>
     </div>
   );
 }

@@ -21,6 +21,12 @@ export const CSS_CLASS_HEATMAP_ACTIVE = 'vault-heatmap-active';
 
 // ── ItemView ────────────────────────────────────────────────────────────────
 
+/** The metadataCache-derived file fields the rendered tree shows. */
+interface ShownFileMetadata {
+  readonly tags: readonly string[];
+  readonly isEmpty: boolean;
+}
+
 /**
  * Obsidian ItemView host for the vault heatmap visualization.
  *
@@ -29,8 +35,9 @@ export const CSS_CLASS_HEATMAP_ACTIVE = 'vault-heatmap-active';
  * Responsibilities:
  * - Mounts/unmounts the React tree inside an Obsidian leaf panel.
  * - Builds the VaultNode tree from the plugin's visit tracking infrastructure.
- * - Re-renders on vault change events (create/delete/rename), on a tag edit
- *   (metadataCache 'changed' — after Obsidian re-parsed the file) and on an
+ * - Re-renders on vault change events (create/delete/rename), on a tag or
+ *   emptiness change (metadataCache 'changed' — after Obsidian re-parsed the
+ *   file; vault 'modify' for files the cache never parses) and on an
  *   explicit refresh() (e.g. after modified times were restored from git).
  * - Follows folder notes: opening one drills the heatmap into its folder
  *   (setting-gated, see FolderNoteRule).
@@ -55,11 +62,11 @@ export class VaultTreemapView extends ItemView {
    */
   private atVaultRoot = true;
   /**
-   * Tags per file path as of the last tree build — a metadataCache 'changed'
-   * event refreshes only when the file's tags differ (most edits don't touch
-   * tags, so typing never rebuilds the tree).
+   * Tags + emptiness per file path as of the last tree build — a
+   * metadataCache 'changed' event refreshes only when either differs (most
+   * edits touch neither, so typing never rebuilds the tree).
    */
-  private shownTagsByPath = new Map<string, readonly string[]>();
+  private shownMetadataByPath = new Map<string, ShownFileMetadata>();
   /** App's "drill into folder" function; undefined until App mounts. */
   private followFolder: ((folderPath: string) => void) | undefined;
 
@@ -129,7 +136,12 @@ export class VaultTreemapView extends ItemView {
     this.registerEvent(this.app.vault.on('create', () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on('delete', () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on('rename', () => this.scheduleRefresh()));
-    this.registerEvent(this.app.metadataCache.on('changed', (file) => this.refreshIfTagsChanged(file)));
+    this.registerEvent(this.app.metadataCache.on('changed', (file) => this.refreshIfShownMetadataChanged(file)));
+    // WHY modify too: metadataCache 'changed' never fires for canvas/raw
+    // Excalidraw, so a 0-byte one gaining content would stay hidden as empty.
+    this.registerEvent(this.app.vault.on('modify', (file) => {
+      if (file instanceof TFile) this.refreshIfShownMetadataChanged(file);
+    }));
     // file-open also fires when switching to a tab of an already-open note.
     this.registerEvent(this.app.workspace.on('file-open', this.handleFileOpen));
   }
@@ -176,11 +188,15 @@ export class VaultTreemapView extends ItemView {
     }, this.REFRESH_DEBOUNCE_MS);
   }
 
-  private refreshIfTagsChanged(file: TFile): void {
-    const shown = this.shownTagsByPath.get(file.path);
+  private refreshIfShownMetadataChanged(file: TFile): void {
+    const shown = this.shownMetadataByPath.get(file.path);
     // Unknown path: a new file — its 'create' event already refreshes.
     if (shown === undefined) return;
-    if (!NoteTags.sameList(shown, this.pluginFactory.vaultUtil.getTags(file))) {
+    const vaultUtil = this.pluginFactory.vaultUtil;
+    if (
+      shown.isEmpty !== vaultUtil.isEmpty(file) ||
+      !NoteTags.sameList(shown.tags, vaultUtil.getTags(file))
+    ) {
       this.scheduleRefresh();
     }
   }
@@ -192,7 +208,9 @@ export class VaultTreemapView extends ItemView {
     // per doc id inside VisitHistoryServiceV3).
     const trackedFiles = await vaultUtil.getTrackedFiles();
     const data = buildVaultTree(vaultUtil.getName(), trackedFiles);
-    this.shownTagsByPath = new Map(trackedFiles.map(({file, tags}) => [file.path, tags]));
+    this.shownMetadataByPath = new Map(
+      trackedFiles.map(({file, tags, isEmpty}) => [file.path, {tags, isEmpty}]),
+    );
 
     const fileOpener = new ObsidianFileOpener(this.app);
     // Re-probed per refresh (one cheap stat): a vault can become a repo while open.

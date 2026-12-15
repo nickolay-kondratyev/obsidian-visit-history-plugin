@@ -3,6 +3,10 @@ import { FileTimeMetadata } from "../../data/FileTimeMetadata";
 import { VisitStatsProvider } from "../../service/visitHistoryService/VisitStatsProvider";
 import { IsTrackedProvider } from "./IsTrackedProvider";
 import { NoteTags } from "../tag/NoteTags";
+import { PlainNoteCheck } from "../../service/inlineNote/PlainNoteCheck";
+
+/** Obsidian's metadataCache section type for the frontmatter block. */
+const FRONTMATTER_SECTION_TYPE = 'yaml';
 
 export interface VaultUtil {
   getName(): string;
@@ -30,6 +34,15 @@ export interface VaultUtil {
    * (e.g. canvas) or no tags.
    */
   getTags(file: TFile): string[];
+
+  /**
+   * True when the file has no content worth showing: 0 bytes, OR a plain
+   * `.md` note (not `.excalidraw.md`) whose body after the frontmatter is
+   * whitespace-only — a frontmatter-only note IS empty. Decided from
+   * metadataCache as resolved NOW (no file read); a note without a cache
+   * entry yet (still indexing) is NOT empty, so it stays shown.
+   */
+  isEmpty(file: TFile): boolean;
 }
 
 /** File in vault that is part of
@@ -41,6 +54,8 @@ export interface TrackedFile {
   timeMetadata: FileTimeMetadata,
   /** See {@link VaultUtil.getTags}. */
   tags: string[];
+  /** See {@link VaultUtil.isEmpty}. */
+  isEmpty: boolean;
 }
 
 export class VaultUtilDefault implements VaultUtil {
@@ -78,6 +93,17 @@ export class VaultUtilDefault implements VaultUtil {
     return NoteTags.dedupe(getAllTags(cache) ?? []);
   }
 
+  isEmpty(file: TFile): boolean {
+    if (file.stat.size === 0) return true;
+    // WHY md only: canvas/Excalidraw content emptiness would need a file read
+    // (parse the JSON / drawing) — accepted gap, only 0 bytes counts for them.
+    if (!PlainNoteCheck.hasPlainMarkdownName(file)) return false;
+    const cache = this.app.metadataCache.getFileCache(file);
+    if (cache === null) return false;
+    // Whitespace-only text yields no sections, so absent/empty = empty body.
+    return (cache.sections ?? []).every(section => section.type === FRONTMATTER_SECTION_TYPE);
+  }
+
   /** The ONE mapping of a tracked file onto its time metadata (heatmap + API read the same). */
   private async toTrackedFile(file: TFile): Promise<TrackedFile> {
     const visitStats = await this.visitStatsProvider.getVisitStats(file);
@@ -90,6 +116,7 @@ export class VaultUtilDefault implements VaultUtil {
         totalFocusMs: visitStats.totalFocusMs,
       },
       tags: this.getTags(file),
+      isEmpty: this.isEmpty(file),
     };
   }
 }

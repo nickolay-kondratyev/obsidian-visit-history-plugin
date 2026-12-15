@@ -10,6 +10,7 @@ import { makeTFile } from '../../../testSupport/fileFactory';
 interface FakeFileCache {
   frontmatter?: { tags?: unknown };
   tags?: { tag: string }[];
+  sections?: { type: string }[];
 }
 
 /** GIVEN a vault holding exactly these files (system-boundary App stub). */
@@ -53,13 +54,13 @@ describe('VaultUtilDefault', () => {
   describe('getTrackedFiles', () => {
     it('should return the same tracked set enriched with time metadata', async () => {
       // GIVEN one tracked and one untracked file
-      const tracked = makeTFile({ path: 'a.md', ctime: 11, mtime: 22 });
+      const tracked = makeTFile({ path: 'a.md', size: 5, ctime: 11, mtime: 22 });
       const vaultUtil = makeVaultUtil([tracked, makeTFile({ path: 'c.pdf' })]);
       // WHEN resolving tracked files (built on getTrackedTFiles)
       const files = await vaultUtil.getTrackedFiles();
       // THEN the tracked file carries its metadata
       expect(files).toEqual([
-        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: null, totalFocusMs: 0 }, tags: [] },
+        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: null, totalFocusMs: 0 }, tags: [], isEmpty: false },
       ]);
     });
 
@@ -85,13 +86,13 @@ describe('VaultUtilDefault', () => {
   describe('getTrackedFile', () => {
     it('should return the tracked file with its time metadata', async () => {
       // GIVEN a tracked file with recorded visit stats
-      const tracked = makeTFile({ path: 'notes/a.md', ctime: 11, mtime: 22 });
+      const tracked = makeTFile({ path: 'notes/a.md', size: 5, ctime: 11, mtime: 22 });
       const vaultUtil = makeVaultUtil([tracked], new VisitStats(1234, 999));
       // WHEN resolving it by path
       const trackedFile = await vaultUtil.getTrackedFile('notes/a.md');
       // THEN it carries the same metadata getTrackedFiles would
       expect(trackedFile).toEqual(
-        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: 1234, totalFocusMs: 999 }, tags: [] },
+        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: 1234, totalFocusMs: 999 }, tags: [], isEmpty: false },
       );
     });
 
@@ -163,6 +164,81 @@ describe('VaultUtilDefault', () => {
       const [trackedFile] = await vaultUtil.getTrackedFiles();
       // THEN its tags ride along
       expect(trackedFile?.tags).toEqual(['#idea']);
+    });
+  });
+
+  describe('isEmpty', () => {
+    it('should be true WHEN the file has 0 bytes', () => {
+      // GIVEN a 0-byte canvas (no cache entry)
+      const file = makeTFile({ path: 'b.canvas', size: 0 });
+      // WHEN checking emptiness
+      // THEN it is empty
+      expect(makeVaultUtil([file]).isEmpty(file)).toBe(true);
+    });
+
+    it('should be true WHEN a note holds only frontmatter', () => {
+      // GIVEN a note whose only section is the frontmatter
+      const file = makeTFile({ path: 'a.md', size: 20 });
+      const vaultUtil = makeVaultUtil([file], VisitStats.EMPTY, { 'a.md': { sections: [{ type: 'yaml' }] } });
+      // WHEN checking emptiness
+      // THEN it is empty
+      expect(vaultUtil.isEmpty(file)).toBe(true);
+    });
+
+    it('should be true WHEN a note body is whitespace-only (no sections)', () => {
+      // GIVEN a non-zero note whose cache reports no sections
+      const file = makeTFile({ path: 'a.md', size: 3 });
+      const vaultUtil = makeVaultUtil([file], VisitStats.EMPTY, { 'a.md': {} });
+      // WHEN checking emptiness
+      // THEN it is empty
+      expect(vaultUtil.isEmpty(file)).toBe(true);
+    });
+
+    it('should be false WHEN a note has body content after the frontmatter', () => {
+      // GIVEN a note with frontmatter and a paragraph
+      const file = makeTFile({ path: 'a.md', size: 30 });
+      const vaultUtil = makeVaultUtil([file], VisitStats.EMPTY, {
+        'a.md': { sections: [{ type: 'yaml' }, { type: 'paragraph' }] },
+      });
+      // WHEN checking emptiness
+      // THEN it is not empty
+      expect(vaultUtil.isEmpty(file)).toBe(false);
+    });
+
+    it('should be false WHEN a non-zero note has no cache entry yet', () => {
+      // GIVEN a note Obsidian has not indexed yet
+      const file = makeTFile({ path: 'a.md', size: 30 });
+      // WHEN checking emptiness
+      // THEN it is shown (not empty)
+      expect(makeVaultUtil([file]).isEmpty(file)).toBe(false);
+    });
+
+    it('should be false WHEN a canvas has content', () => {
+      // GIVEN a non-zero canvas
+      const file = makeTFile({ path: 'b.canvas', size: 2 });
+      // WHEN checking emptiness
+      // THEN only 0 bytes counts for canvases
+      expect(makeVaultUtil([file]).isEmpty(file)).toBe(false);
+    });
+
+    it('should be false WHEN an Excalidraw markdown file has only frontmatter sections', () => {
+      // GIVEN an .excalidraw.md whose cache reports only frontmatter
+      const file = makeTFile({ path: 'd.excalidraw.md', size: 20 });
+      const vaultUtil = makeVaultUtil([file], VisitStats.EMPTY, { 'd.excalidraw.md': { sections: [{ type: 'yaml' }] } });
+      // WHEN checking emptiness
+      // THEN only 0 bytes counts for drawings
+      expect(vaultUtil.isEmpty(file)).toBe(false);
+    });
+  });
+
+  describe('getTrackedFiles isEmpty', () => {
+    it('should carry the emptiness on the tracked file', async () => {
+      // GIVEN a 0-byte note
+      const vaultUtil = makeVaultUtil([makeTFile({ path: 'a.md', size: 0 })]);
+      // WHEN resolving tracked files
+      const [trackedFile] = await vaultUtil.getTrackedFiles();
+      // THEN its emptiness rides along
+      expect(trackedFile?.isEmpty).toBe(true);
     });
   });
 });

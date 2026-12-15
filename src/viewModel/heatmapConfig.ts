@@ -105,6 +105,8 @@ export interface HeatmapConfig {
   sizing: Record<SizeBy, SizeModeConfig>;
   /** Include-filter terms (OR across all). Empty = no filtering. */
   filterTerms: FilterTerm[];
+  /** Hides empty files (see VaultNode.isEmpty) and folders left empty. */
+  hideEmptyFiles: boolean;
 }
 
 /** Absolute floor for a scale slider's min bound — 0 would zero cell areas. */
@@ -153,6 +155,7 @@ export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
     },
   },
   filterTerms: [],
+  hideEmptyFiles: false,
 };
 
 // ── Boundary validation ──────────────────────────────────────────────────────
@@ -182,6 +185,7 @@ export class HeatmapConfigSanitizer {
       sizeBy: HeatmapConfigSanitizer.oneOf(r.sizeBy, SIZE_BY_MODES, d.sizeBy),
       sizing: HeatmapConfigSanitizer.sanitizeSizing(r.sizing, r.scales),
       filterTerms: HeatmapConfigSanitizer.sanitizeFilterTerms(r.filterTerms),
+      hideEmptyFiles: typeof r.hideEmptyFiles === 'boolean' ? r.hideEmptyFiles : d.hideEmptyFiles,
     };
     return config;
   }
