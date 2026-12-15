@@ -17,7 +17,7 @@ interface LeafNodeProps {
   hovered: boolean;
   /** Selected by a touch tap (its details card is open). */
   selected: boolean;
-  /** The note's attention rings (outer and/or inner donut centered on the tile); `undefined` = none. */
+  /** The note's attention marks (outer/inner donut and/or square behind them, centered on the tile); `undefined` = none. */
   attentionMarks: AttentionMarks | undefined;
   attentionMarkerColors: AttentionMarkerColors;
   colorMode: ColorMode;
@@ -116,7 +116,7 @@ export function LeafNode({
         fillOpacity={opacity}
         className={leafBgClassName(hovered, selected)}
       />
-      {/* Marker before labels: text paints over the ring where they overlap on small tiles. */}
+      {/* Marker before labels: text paints over the marks where they overlap on small tiles. */}
       {labels?.marker && <AttentionMarker spots={labels.marker} colors={attentionMarkerColors} zoomScale={zoomScale} />}
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="leaf-node__field-ago" />

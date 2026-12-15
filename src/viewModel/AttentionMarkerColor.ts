@@ -8,6 +8,8 @@ export const DEFAULT_OUTER_ATTENTION_RING_COLOR = '#e9973f';
  * outer ring AND from the tile palettes (blue/teal/green/orange/red).
  */
 export const DEFAULT_INNER_ATTENTION_RING_COLOR = '#e040fb';
+/** Default square attention-mark fill: red ("fail"), drawn behind the rings. */
+export const DEFAULT_SQUARE_ATTENTION_COLOR = '#e53935';
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 

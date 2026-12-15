@@ -16,7 +16,11 @@ import {
   MIN_IDLE_TIMEOUT_SECONDS,
 } from '../settings';
 import type VisitHistoryPlugin from '../main';
-import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from '../viewModel/AttentionMarkerColor';
+import {
+  DEFAULT_INNER_ATTENTION_RING_COLOR,
+  DEFAULT_OUTER_ATTENTION_RING_COLOR,
+  DEFAULT_SQUARE_ATTENTION_COLOR,
+} from '../viewModel/AttentionMarkerColor';
 import type { DocIdBackfillService } from '../core/service/docId/DocIdBackfillService';
 import type { UserNotifier } from '../core/util/userComm/UserNotifier';
 
@@ -42,6 +46,8 @@ interface SpyPlugin {
     innerAttentionTags: string[];
     attentionRingColor: string;
     innerAttentionRingColor: string;
+    squareAttentionTags: string[];
+    squareAttentionColor: string;
   };
   saveCount: number;
   refreshCount: number;
@@ -61,6 +67,8 @@ function buildTabWithSpyPlugin(): { tab: VisitHistorySettingTab; plugin: SpyPlug
       innerAttentionTags: ['#wait'],
       attentionRingColor: DEFAULT_OUTER_ATTENTION_RING_COLOR,
       innerAttentionRingColor: DEFAULT_INNER_ATTENTION_RING_COLOR,
+      squareAttentionTags: ['#fail'],
+      squareAttentionColor: DEFAULT_SQUARE_ATTENTION_COLOR,
     },
     saveCount: 0,
     refreshCount: 0,
@@ -100,7 +108,7 @@ function attentionMarkersGroup(): SettingDefinitionGroup {
   return buildTab().getSettingDefinitions()[3] as SettingDefinitionGroup;
 }
 
-/** Item `index` of the attention-rings group: 0 outer tags, 1 outer color, 2 inner tags, 3 inner color. */
+/** Item `index` of the attention-markers group: 0 outer tags, 1 outer color, 2 inner tags, 3 inner color, 4 square tags, 5 square color. */
 function attentionMarkersItem(index: number): SettingDefinitionControl {
   return attentionMarkersGroup().items?.[index] as SettingDefinitionControl;
 }
@@ -119,6 +127,14 @@ function innerAttentionTagsControl(): SettingTextControl {
 
 function innerRingColorControl(): SettingColorControl {
   return attentionMarkersItem(3).control as SettingColorControl;
+}
+
+function squareAttentionTagsControl(): SettingTextControl {
+  return attentionMarkersItem(4).control as SettingTextControl;
+}
+
+function squareColorControl(): SettingColorControl {
+  return attentionMarkersItem(5).control as SettingColorControl;
 }
 
 function backfillGroup(): SettingDefinitionGroup {
@@ -251,14 +267,31 @@ describe('VisitHistorySettingTab', () => {
       expect(attentionTagsControl().defaultValue).toBe('#decision, #action');
     });
 
-    it('should group the ring settings under the attention-rings heading', () => {
-      expect(attentionMarkersGroup().heading).toBe('Heatmap attention rings');
+    it('should group the marker settings under the attention-markers heading', () => {
+      expect(attentionMarkersGroup().heading).toBe('Heatmap attention markers');
     });
 
-    it('should name the ring settings outer first, then inner', () => {
-      const names = [0, 1, 2, 3].map(i => attentionMarkersItem(i).name);
+    it('should name the marker settings outer ring first, then inner ring, then square', () => {
+      const names = [0, 1, 2, 3, 4, 5].map(i => attentionMarkersItem(i).name);
 
-      expect(names).toEqual(['Outer ring tags', 'Outer ring color', 'Inner ring tags', 'Inner ring color']);
+      expect(names).toEqual([
+        'Outer ring tags', 'Outer ring color', 'Inner ring tags', 'Inner ring color', 'Square tags', 'Square color',
+      ]);
+    });
+
+    it('should bind the square-tags control to its own settings key', () => {
+      expect(squareAttentionTagsControl().key).toBe('squareAttentionTags');
+    });
+
+    it('should default the square-tags control to #fail, #failure as text', () => {
+      expect(squareAttentionTagsControl().defaultValue).toBe('#fail, #failure');
+    });
+
+    it('should expose the square color as a color control on its key', () => {
+      const control = squareColorControl();
+
+      expect([control.type, control.key, control.defaultValue])
+        .toEqual(['color', 'squareAttentionColor', DEFAULT_SQUARE_ATTENTION_COLOR]);
     });
 
     it('should bind the inner-tags control to its own settings key', () => {
@@ -414,7 +447,25 @@ describe('VisitHistorySettingTab', () => {
     });
   });
 
-  describe('ring colors', () => {
+  describe('square attention tags as text', () => {
+    it('should store typed square text as the normalized tag list', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('squareAttentionTags', 'broken, #Fail');
+
+      expect(plugin.settings.squareAttentionTags).toEqual(['#broken', '#Fail']);
+    });
+
+    it('should re-render open heatmaps after a square change', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('squareAttentionTags', '#broken');
+
+      expect(plugin.refreshCount).toBe(1);
+    });
+  });
+
+  describe('marker colors', () => {
     it('should store a picked outer color, lowercased', async () => {
       const { tab, plugin } = buildTabWithSpyPlugin();
 
@@ -429,6 +480,14 @@ describe('VisitHistorySettingTab', () => {
       await tab.setControlValue('innerAttentionRingColor', '#112233');
 
       expect(plugin.settings.innerAttentionRingColor).toBe('#112233');
+    });
+
+    it('should store a picked square color, lowercased', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('squareAttentionColor', '#FF0000');
+
+      expect(plugin.settings.squareAttentionColor).toBe('#ff0000');
     });
 
     it('should not persist an invalid color', async () => {

@@ -35,7 +35,10 @@ export interface ConfigProvider {
   /** Like getAttentionTags, for the INNER attention ring. */
   getInnerAttentionTags(): readonly string[];
 
-  /** Outer + inner attention ring colors (`#rrggbb`). Read per heatmap refresh. */
+  /** Like getAttentionTags, for the SQUARE attention mark (behind the rings). */
+  getSquareAttentionTags(): readonly string[];
+
+  /** Outer + inner ring and square colors (`#rrggbb`). Read per heatmap refresh. */
   getAttentionMarkerColors(): AttentionMarkerColors;
 }
 
@@ -52,6 +55,8 @@ export interface ConfigSettingsHost {
     readonly innerAttentionTags: readonly string[];
     readonly attentionRingColor: string;
     readonly innerAttentionRingColor: string;
+    readonly squareAttentionTags: readonly string[];
+    readonly squareAttentionColor: string;
   };
 }
 
@@ -98,7 +103,12 @@ export class ConfigProviderDefault implements ConfigProvider {
     return this.host.settings.innerAttentionTags;
   }
 
+  getSquareAttentionTags(): readonly string[] {
+    return this.host.settings.squareAttentionTags;
+  }
+
   getAttentionMarkerColors(): AttentionMarkerColors {
-    return { outer: this.host.settings.attentionRingColor, inner: this.host.settings.innerAttentionRingColor };
+    const { attentionRingColor, innerAttentionRingColor, squareAttentionColor } = this.host.settings;
+    return { outer: attentionRingColor, inner: innerAttentionRingColor, square: squareAttentionColor };
   }
 }

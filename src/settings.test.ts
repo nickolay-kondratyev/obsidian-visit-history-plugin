@@ -9,8 +9,12 @@ import {
   SettingsSanitizer,
 } from './settings';
 import { DEFAULT_HEATMAP_CONFIG } from './viewModel/heatmapConfig';
-import { DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
-import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from './viewModel/AttentionMarkerColor';
+import { DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS, DEFAULT_SQUARE_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
+import {
+  DEFAULT_INNER_ATTENTION_RING_COLOR,
+  DEFAULT_OUTER_ATTENTION_RING_COLOR,
+  DEFAULT_SQUARE_ATTENTION_COLOR,
+} from './viewModel/AttentionMarkerColor';
 
 describe('IdleTimeoutSeconds', () => {
   describe('isValid', () => {
@@ -317,6 +321,48 @@ describe('SettingsSanitizer', () => {
       const settings = SettingsSanitizer.sanitize({ innerAttentionRingColor: 'magenta' });
 
       expect(settings.innerAttentionRingColor).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
+    });
+
+    it('should default the square attention tags to #fail, #failure when the key is missing (older data.json)', () => {
+      const settings = SettingsSanitizer.sanitize({});
+
+      expect(settings.squareAttentionTags).toEqual(['#fail', '#failure']);
+    });
+
+    it('should fall back to the default square attention tags for a non-array value', () => {
+      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: 'fail' });
+
+      expect(settings.squareAttentionTags).toEqual(DEFAULT_SQUARE_ATTENTION_TAGS);
+    });
+
+    it('should keep an empty square attention-tag list (user turned the square off)', () => {
+      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: [] });
+
+      expect(settings.squareAttentionTags).toEqual([]);
+    });
+
+    it('should normalize persisted square attention tags like the ring ones', () => {
+      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: [' broken', 3, '#Broken'] });
+
+      expect(settings.squareAttentionTags).toEqual(['#broken']);
+    });
+
+    it('should default the square color to red when the key is missing', () => {
+      const settings = SettingsSanitizer.sanitize({});
+
+      expect(settings.squareAttentionColor).toBe('#e53935');
+    });
+
+    it('should keep a valid square color, lowercased', () => {
+      const settings = SettingsSanitizer.sanitize({ squareAttentionColor: '#FF0000' });
+
+      expect(settings.squareAttentionColor).toBe('#ff0000');
+    });
+
+    it('should fall back to the default square color for an invalid value', () => {
+      const settings = SettingsSanitizer.sanitize({ squareAttentionColor: 'red' });
+
+      expect(settings.squareAttentionColor).toBe(DEFAULT_SQUARE_ATTENTION_COLOR);
     });
 
     it('should apply the default heatmap config when missing (pre-heatmap data.json)', () => {

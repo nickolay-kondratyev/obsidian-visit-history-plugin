@@ -11,6 +11,8 @@ type MutableHost = ConfigSettingsHost & {
     innerAttentionTags: string[];
     attentionRingColor: string;
     innerAttentionRingColor: string;
+    squareAttentionTags: string[];
+    squareAttentionColor: string;
   };
 };
 
@@ -23,6 +25,8 @@ function makeHost(idleTimeoutSeconds: number, minFocusSecondsToRecord = 2): Muta
     innerAttentionTags: ['#wait'],
     attentionRingColor: '#e9973f',
     innerAttentionRingColor: '#e040fb',
+    squareAttentionTags: ['#fail'],
+    squareAttentionColor: '#e53935',
   } };
 }
 
@@ -121,13 +125,23 @@ describe(ConfigProviderDefault.name, () => {
     });
   });
 
+  describe('getSquareAttentionTags', () => {
+    it('should reflect a live settings change', () => {
+      const host = makeHost(180);
+      const provider = new ConfigProviderDefault(host, {});
+      host.settings.squareAttentionTags = ['#broken'];
+      expect(provider.getSquareAttentionTags()).toEqual(['#broken']);
+    });
+  });
+
   describe('getAttentionMarkerColors', () => {
-    it('should reflect live settings changes of both colors', () => {
+    it('should reflect live settings changes of all colors', () => {
       const host = makeHost(180);
       const provider = new ConfigProviderDefault(host, {});
       host.settings.attentionRingColor = '#111111';
       host.settings.innerAttentionRingColor = '#222222';
-      expect(provider.getAttentionMarkerColors()).toEqual({ outer: '#111111', inner: '#222222' });
+      host.settings.squareAttentionColor = '#333333';
+      expect(provider.getAttentionMarkerColors()).toEqual({ outer: '#111111', inner: '#222222', square: '#333333' });
     });
   });
 });
