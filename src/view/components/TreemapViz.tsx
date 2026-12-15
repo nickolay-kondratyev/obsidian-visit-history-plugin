@@ -20,7 +20,7 @@ import { EmptyFileHiding } from '../../viewModel/EmptyFileHiding';
 import { hideUnvisitedFiles, tileValue, type TileSizing } from '../../viewModel/tileSize';
 import { ClusteredTimestampsRule, type ClusteredTimestamps } from '../../viewModel/ClusteredTimestampsRule';
 import { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
-import type { AttentionTagRule } from '../../viewModel/AttentionTagRule';
+import type { AttentionMarkerRule } from '../../viewModel/AttentionMarkerRule';
 import { CanvasLabelFontProbe } from '../label/CanvasLabelFontProbe';
 import { TileTapRules, type PointerKind, type TileTapOutcome } from '../../viewModel/TileTapRules';
 
@@ -56,8 +56,8 @@ interface TreemapVizProps {
   filter: HeatmapTreeFilter;
   /** Hides empty files (and folders left empty) — HeatmapConfig.hideEmptyFiles. */
   hideEmptyFiles: boolean;
-  /** Which file tiles get the attention marker. */
-  attentionTagRule: AttentionTagRule;
+  /** Which file tiles get which attention rings, and the ring colors. */
+  attentionMarkerRule: AttentionMarkerRule;
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
@@ -153,7 +153,7 @@ export function TreemapViz({
   showArchived,
   filter,
   hideEmptyFiles,
-  attentionTagRule,
+  attentionMarkerRule,
   colorMode,
   gradKey,
   field,
@@ -512,7 +512,8 @@ export function TreemapViz({
                   d={d}
                   hovered={hoveredIdx === i}
                   selected={d.data.path !== undefined && d.data.path === selectedPath}
-                  attentionMarked={attentionTagRule.matches(d.data.tags)}
+                  attentionRings={attentionMarkerRule.ringsFor(d.data.tags)}
+                  attentionRingColors={attentionMarkerRule.colors}
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}

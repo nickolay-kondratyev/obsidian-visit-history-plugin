@@ -9,7 +9,8 @@ import {
   SettingsSanitizer,
 } from './settings';
 import { DEFAULT_HEATMAP_CONFIG } from './viewModel/heatmapConfig';
-import { DEFAULT_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
+import { DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
+import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from './viewModel/AttentionRingColor';
 
 describe('IdleTimeoutSeconds', () => {
   describe('isValid', () => {
@@ -253,6 +254,69 @@ describe('SettingsSanitizer', () => {
       const settings = SettingsSanitizer.sanitize({ attentionTags: [' todo', 42, '#Todo', '#review'] });
       // THEN the canonical list remains
       expect(settings.attentionTags).toEqual(['#todo', '#review']);
+    });
+
+    it('should default the inner attention tags to #wait when the key is missing (older data.json)', () => {
+      const settings = SettingsSanitizer.sanitize({ attentionTags: ['#todo'] });
+
+      expect(settings.innerAttentionTags).toEqual(DEFAULT_INNER_ATTENTION_TAGS);
+    });
+
+    it('should fall back to the default inner attention tags for a non-array value', () => {
+      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: 'wait' });
+
+      expect(settings.innerAttentionTags).toEqual(DEFAULT_INNER_ATTENTION_TAGS);
+    });
+
+    it('should keep an empty inner attention-tag list (user turned the inner ring off)', () => {
+      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: [] });
+
+      expect(settings.innerAttentionTags).toEqual([]);
+    });
+
+    it('should normalize persisted inner attention tags like the outer ones', () => {
+      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: [' blocked', 7, '#Blocked', 'wait later'] });
+
+      expect(settings.innerAttentionTags).toEqual(['#blocked', '#wait', '#later']);
+    });
+
+    it('should default the outer ring color when the key is missing', () => {
+      const settings = SettingsSanitizer.sanitize({});
+
+      expect(settings.attentionRingColor).toBe(DEFAULT_OUTER_ATTENTION_RING_COLOR);
+    });
+
+    it('should default the inner ring color when the key is missing', () => {
+      const settings = SettingsSanitizer.sanitize({});
+
+      expect(settings.innerAttentionRingColor).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
+    });
+
+    it('should keep a valid outer ring color, lowercased', () => {
+      const settings = SettingsSanitizer.sanitize({ attentionRingColor: '#A1B2C3' });
+
+      expect(settings.attentionRingColor).toBe('#a1b2c3');
+    });
+
+    it('should keep a valid inner ring color', () => {
+      const settings = SettingsSanitizer.sanitize({ innerAttentionRingColor: '#00ff00' });
+
+      expect(settings.innerAttentionRingColor).toBe('#00ff00');
+    });
+
+    it.each([['red'], ['#fff'], ['#12345g'], [42], [null]])(
+      'should fall back to the default outer ring color for invalid %s',
+      (value) => {
+        const settings = SettingsSanitizer.sanitize({ attentionRingColor: value });
+
+        expect(settings.attentionRingColor).toBe(DEFAULT_OUTER_ATTENTION_RING_COLOR);
+      },
+    );
+
+    it('should fall back to the default inner ring color for an invalid value', () => {
+      const settings = SettingsSanitizer.sanitize({ innerAttentionRingColor: 'magenta' });
+
+      expect(settings.innerAttentionRingColor).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
     });
 
     it('should apply the default heatmap config when missing (pre-heatmap data.json)', () => {

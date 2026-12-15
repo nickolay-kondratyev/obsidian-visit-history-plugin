@@ -1,5 +1,10 @@
 import { HeatmapConfig, HeatmapConfigSanitizer } from './viewModel/heatmapConfig';
-import { AttentionTagRule, DEFAULT_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
+import { AttentionTagRule, DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
+import {
+  AttentionRingColor,
+  DEFAULT_INNER_ATTENTION_RING_COLOR,
+  DEFAULT_OUTER_ATTENTION_RING_COLOR,
+} from './viewModel/AttentionRingColor';
 
 /**
  * Seconds without any user interaction before the focused document's V3
@@ -55,7 +60,7 @@ export const DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES = true;
 
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,
-// heatmap follows folder notes, attention tags) and
+// heatmap follows folder notes, attention ring tags + colors) and
 // the heatmap view's config panel (heatmap — persisted through
 // HeatmapConfigStore).
 export interface VisitHistoryPluginSettings {
@@ -63,10 +68,17 @@ export interface VisitHistoryPluginSettings {
   minFocusSecondsToRecord: number;
   heatmapFollowsFolderNotes: boolean;
   /**
-   * Heatmap file tiles whose note carries any of these tags get the orange
-   * attention marker (AttentionTagRule). Canonical: `#`-prefixed, ci-deduped.
+   * Heatmap file tiles whose note carries any of these tags get the OUTER
+   * attention ring (AttentionTagRule). Canonical: `#`-prefixed, ci-deduped.
+   * Key predates the inner ring — kept for stored data.json compat.
    */
   attentionTags: string[];
+  /** Same as `attentionTags`, for the INNER ring (drawn inside the outer ring's hole). */
+  innerAttentionTags: string[];
+  /** Outer attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  attentionRingColor: string;
+  /** Inner attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  innerAttentionRingColor: string;
   heatmap: HeatmapConfig;
 }
 
@@ -86,7 +98,10 @@ export class SettingsSanitizer {
       heatmapFollowsFolderNotes: typeof raw.heatmapFollowsFolderNotes === 'boolean'
         ? raw.heatmapFollowsFolderNotes
         : DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
-      attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags),
+      attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags, DEFAULT_ATTENTION_TAGS),
+      innerAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.innerAttentionTags, DEFAULT_INNER_ATTENTION_TAGS),
+      attentionRingColor: AttentionRingColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
+      innerAttentionRingColor: AttentionRingColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
       heatmap: HeatmapConfigSanitizer.sanitize(raw.heatmap),
     };
   }
@@ -103,8 +118,8 @@ export class SettingsSanitizer {
    * field (a hand-edited "decision action" is two tags — a tag never holds a
    * space), so a stored list always round-trips through that field unchanged.
    */
-  private static sanitizeAttentionTags(value: unknown): string[] {
-    if (!Array.isArray(value)) return [...DEFAULT_ATTENTION_TAGS];
+  private static sanitizeAttentionTags(value: unknown, defaults: readonly string[]): string[] {
+    if (!Array.isArray(value)) return [...defaults];
     const entries = value.filter((tag): tag is string => typeof tag === 'string');
     return AttentionTagRule.parse(AttentionTagRule.format(entries));
   }

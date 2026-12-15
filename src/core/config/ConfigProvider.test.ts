@@ -8,11 +8,22 @@ type MutableHost = ConfigSettingsHost & {
     minFocusSecondsToRecord: number;
     heatmapFollowsFolderNotes: boolean;
     attentionTags: string[];
+    innerAttentionTags: string[];
+    attentionRingColor: string;
+    innerAttentionRingColor: string;
   };
 };
 
 function makeHost(idleTimeoutSeconds: number, minFocusSecondsToRecord = 2): MutableHost {
-  return { settings: { idleTimeoutSeconds, minFocusSecondsToRecord, heatmapFollowsFolderNotes: true, attentionTags: ['#decision'] } };
+  return { settings: {
+    idleTimeoutSeconds,
+    minFocusSecondsToRecord,
+    heatmapFollowsFolderNotes: true,
+    attentionTags: ['#decision'],
+    innerAttentionTags: ['#wait'],
+    attentionRingColor: '#e9973f',
+    innerAttentionRingColor: '#e040fb',
+  } };
 }
 
 describe(ConfigProviderDefault.name, () => {
@@ -98,6 +109,25 @@ describe(ConfigProviderDefault.name, () => {
       const provider = new ConfigProviderDefault(host, {});
       host.settings.attentionTags = ['#todo'];
       expect(provider.getAttentionTags()).toEqual(['#todo']);
+    });
+  });
+
+  describe('getInnerAttentionTags', () => {
+    it('should reflect a live settings change', () => {
+      const host = makeHost(180);
+      const provider = new ConfigProviderDefault(host, {});
+      host.settings.innerAttentionTags = ['#blocked'];
+      expect(provider.getInnerAttentionTags()).toEqual(['#blocked']);
+    });
+  });
+
+  describe('getAttentionRingColors', () => {
+    it('should reflect live settings changes of both colors', () => {
+      const host = makeHost(180);
+      const provider = new ConfigProviderDefault(host, {});
+      host.settings.attentionRingColor = '#111111';
+      host.settings.innerAttentionRingColor = '#222222';
+      expect(provider.getAttentionRingColors()).toEqual({ outer: '#111111', inner: '#222222' });
     });
   });
 });

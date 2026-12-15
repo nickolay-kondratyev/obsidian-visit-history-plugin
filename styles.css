@@ -944,10 +944,11 @@ body.theme-light .vault-heatmap-view {
   stroke-linejoin: round;
 }
 
-/* Attention marker (AttentionMarker.tsx): an orange donut — ring only, no
-   fill — over a wider dark halo ring, so it reads on any tile fill (incl. orange
-   heat colors) in light + dark themes. Stroke widths scale with the marker
-   (TileLabelLayout), so AttentionMarker sets them per node, not here. */
+/* Attention marker (AttentionMarker.tsx): an outer and/or inner donut — ring
+   only, no fill — each over a wider dark halo ring, so it reads on any tile fill
+   (incl. orange heat colors) in light + dark themes. Stroke widths scale with the
+   marker (TileLabelLayout) and ring colors are settings, so AttentionMarker sets
+   both per node, not here. */
 .vault-heatmap-view .leaf-node__attention-marker {
   pointer-events: none;
 }
@@ -958,10 +959,6 @@ body.theme-light .vault-heatmap-view {
 
 .vault-heatmap-view .leaf-node__attention-marker-halo {
   stroke: rgba(0, 0, 0, 0.55);
-}
-
-.vault-heatmap-view .leaf-node__attention-marker-ring {
-  stroke: var(--color-orange);
 }
 
 /* Tag line under a file name — smaller + dimmer than the name (font size is

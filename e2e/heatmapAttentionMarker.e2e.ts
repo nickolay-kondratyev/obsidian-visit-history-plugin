@@ -1,7 +1,9 @@
-// Heatmap attention marker: a note tagged with a configured attention tag
-// (default #decision / #action) gets an orange donut on its tile; an untagged
-// note does not. Editing the tags in Settings → Visit History re-renders the
-// open heatmap without reopening it. Screenshots (dark + light theme, plus the
+// Heatmap attention marker: a note tagged with an OUTER-ring tag (default
+// #decision / #action) gets an orange donut on its tile, one tagged with an
+// INNER-ring tag (default #wait) gets a smaller magenta ring in the donut's
+// hole — both when it has both; an untagged note gets none. Editing the tags
+// or ring colors in Settings → Visit History re-renders the open heatmap
+// without reopening it. Screenshots (dark + light theme, plus the
 // settings row) go to the git-ignored .out/ for human review; placement and
 // sizing rules are unit-tested in TileLabelLayout / AttentionTagRule.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -17,12 +19,20 @@ const SCREENSHOT_DIR = join(process.cwd(), '.out');
 const SCREENSHOT_DARK = join(SCREENSHOT_DIR, 'heatmap-attention-marker-dark.png');
 const SCREENSHOT_LIGHT = join(SCREENSHOT_DIR, 'heatmap-attention-marker-light.png');
 const SCREENSHOT_SETTING = join(SCREENSHOT_DIR, 'settings-attention-tags.png');
+const SCREENSHOT_SETTING_COLORS = join(SCREENSHOT_DIR, 'settings-attention-ring-colors.png');
 const VIEWPORT = { width: 1280, height: 800 } as const;
-/** Must match VisitHistorySettingTab.ATTENTION_TAGS_NAME. */
-const SETTING_NAME = 'Heatmap attention tags';
+/** Must match VisitHistorySettingTab.OUTER_RING_TAGS_NAME. */
+const SETTING_NAME = 'Outer ring tags';
+/** Must match VisitHistorySettingTab.INNER_RING_COLOR_NAME. */
+const INNER_COLOR_SETTING_NAME = 'Inner ring color';
+/** Must match DEFAULT_INNER_ATTENTION_RING_COLOR. */
+const DEFAULT_INNER_COLOR = '#e040fb';
+const PICKED_INNER_COLOR = '#22cc44';
 
 const DECISION_NOTE_PATH = `${ROOT_FOLDER}/Decision log.md`;
 const PLAIN_NOTE_PATH = `${ROOT_FOLDER}/Plain note.md`;
+const WAIT_NOTE_PATH = `${ROOT_FOLDER}/Waiting on vendor.md`;
+const BOTH_NOTE_PATH = `${ROOT_FOLDER}/Decision pending.md`;
 const BIG_BYTES = 20_000;
 const SMALL_BYTES_STEP = 700;
 /** Spreads modified times so the screenshots show the marker over the whole heat gradient. */
@@ -41,10 +51,12 @@ function seedFiles(): SeedFile[] {
     { path: DECISION_NOTE_PATH, content: note(['decision'], '', BIG_BYTES) },
     // #idea is NOT an attention tag by default — the live-settings test adds it.
     { path: PLAIN_NOTE_PATH, content: note(['idea'], '', BIG_BYTES) },
+    { path: WAIT_NOTE_PATH, content: note(['wait'], '', BIG_BYTES) },
+    { path: BOTH_NOTE_PATH, content: note(['decision', 'wait'], '', BIG_BYTES) },
   ];
   // Mixed small tiles for the screenshots: inline + case-different attention tags.
   for (let i = 0; i < 24; i++) {
-    const inline = i % 4 === 0 ? 'Next step #Action' : i % 5 === 0 ? 'Chose B #decision' : '';
+    const inline = i % 4 === 0 ? 'Next step #Action' : i % 5 === 0 ? 'Chose B #decision #wait' : i % 7 === 0 ? 'Blocked #Wait' : '';
     files.push({
       path: `${ROOT_FOLDER}/Note ${i}.md`,
       content: note([], inline, SMALL_BYTES_STEP * ((i % 8) + 1)),
@@ -104,6 +116,17 @@ test.describe('heatmap attention marker', () => {
     return page().locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-marker]`);
   }
 
+  function ringOn(path: string, ring: 'outer' | 'inner'): Locator {
+    return page().locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-ring="${ring}"]`);
+  }
+
+  async function openPluginSettings(): Promise<void> {
+    await page().evaluate((pluginId) => {
+      window.app.setting.open();
+      window.app.setting.openTabById(pluginId);
+    }, PLUGIN_ID);
+  }
+
   test('should show the donut on a #decision tile (screenshots dark + light in .out/)', async () => {
     // THEN the #decision note's tile carries the marker
     await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(1);
@@ -125,10 +148,7 @@ test.describe('heatmap attention marker', () => {
     await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(1);
 
     // WHEN the user replaces the tags with "idea" in Settings → Visit History
-    await page().evaluate((pluginId) => {
-      window.app.setting.open();
-      window.app.setting.openTabById(pluginId);
-    }, PLUGIN_ID);
+    await openPluginSettings();
     const input = page().locator('.setting-item', { hasText: SETTING_NAME }).locator('input');
     await input.fill('idea');
     await page().screenshot({ path: SCREENSHOT_SETTING });
@@ -137,5 +157,30 @@ test.describe('heatmap attention marker', () => {
     // THEN the marker moves to the #idea note
     await expect(markerOn(PLAIN_NOTE_PATH)).toHaveCount(1);
     await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(0);
+  });
+
+  test('should show only the inner ring on a #wait tile', async () => {
+    await expect(ringOn(WAIT_NOTE_PATH, 'inner')).toHaveCount(1);
+    await expect(ringOn(WAIT_NOTE_PATH, 'outer')).toHaveCount(0);
+  });
+
+  test('should show both rings on a #decision #wait tile', async () => {
+    await expect(ringOn(BOTH_NOTE_PATH, 'outer')).toHaveCount(1);
+    await expect(ringOn(BOTH_NOTE_PATH, 'inner')).toHaveCount(1);
+  });
+
+  test('should re-color the open heatmap when the inner ring color is picked in Settings', async () => {
+    const innerStroke = ringOn(WAIT_NOTE_PATH, 'inner').locator('.leaf-node__attention-marker-ring');
+    await expect(innerStroke).toHaveAttribute('stroke', DEFAULT_INNER_COLOR);
+
+    // WHEN the user picks another inner ring color
+    await openPluginSettings();
+    const picker = page().locator('.setting-item', { hasText: INNER_COLOR_SETTING_NAME }).locator('input[type="color"]');
+    await picker.fill(PICKED_INNER_COLOR);
+    await page().screenshot({ path: SCREENSHOT_SETTING_COLORS });
+    await page().evaluate(() => window.app.setting.close());
+
+    // THEN the inner ring takes it
+    await expect(innerStroke).toHaveAttribute('stroke', PICKED_INNER_COLOR);
   });
 });

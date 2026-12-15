@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting, SettingDefinitionItem, debounce } from 'obsidian';
+import { App, PluginSettingTab, Setting, SettingDefinitionItem, SettingTextControl, debounce } from 'obsidian';
 import type VisitHistoryPlugin from '../main';
 import {
   DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
@@ -11,11 +11,20 @@ import {
 import type { DocIdBackfillResult, DocIdBackfillService } from '../core/service/docId/DocIdBackfillService';
 import type { UserNotifier } from '../core/util/userComm/UserNotifier';
 import { ConfirmModal } from './ConfirmModal';
-import { AttentionTagRule, DEFAULT_ATTENTION_TAGS } from '../viewModel/AttentionTagRule';
+import { AttentionTagRule, DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from '../viewModel/AttentionTagRule';
+import {
+  AttentionRingColor,
+  DEFAULT_INNER_ATTENTION_RING_COLOR,
+  DEFAULT_OUTER_ATTENTION_RING_COLOR,
+} from '../viewModel/AttentionRingColor';
 
-/** Settings key of the attention tags — stored as a list, edited as one text field. */
-const ATTENTION_TAGS_KEY = 'attentionTags';
-/** Coalesces per-keystroke edits of the tag field into one heatmap re-read. */
+/** Settings keys of the attention-ring tag lists — stored as lists, each edited as one text field. */
+const ATTENTION_TAG_LIST_KEYS = ['attentionTags', 'innerAttentionTags'] as const;
+type AttentionTagListKey = (typeof ATTENTION_TAG_LIST_KEYS)[number];
+/** Settings keys of the attention-ring colors (`#rrggbb`). */
+const ATTENTION_RING_COLOR_KEYS = ['attentionRingColor', 'innerAttentionRingColor'] as const;
+type AttentionRingColorKey = (typeof ATTENTION_RING_COLOR_KEYS)[number];
+/** Coalesces per-keystroke edits of the tag fields into one heatmap re-read. */
 const HEATMAP_REFRESH_DEBOUNCE_MS = 500;
 
 /**
@@ -51,10 +60,20 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     'When you open a folder note — a note named like its folder, inside it '
     + '(Projects/Projects.md) or next to it (Projects.md beside Projects) — '
     + 'open heatmaps drill into that folder.';
-  private static readonly ATTENTION_TAGS_NAME = 'Heatmap attention tags';
-  private static readonly ATTENTION_TAGS_DESC =
-    'Notes with any of these tags get an orange ring on their heatmap tile. '
-    + 'Separate tags with commas; the # is optional. Leave empty to show no rings.';
+  private static readonly ATTENTION_RINGS_HEADING = 'Heatmap attention rings';
+  private static readonly OUTER_RING_TAGS_NAME = 'Outer ring tags';
+  private static readonly OUTER_RING_TAGS_DESC =
+    'Notes with any of these tags get a ring on their heatmap tile. '
+    + 'Separate tags with commas; the # is optional. Leave empty to show no outer ring.';
+  private static readonly OUTER_RING_COLOR_NAME = 'Outer ring color';
+  private static readonly OUTER_RING_COLOR_DESC = 'Color of the outer ring.';
+  private static readonly INNER_RING_TAGS_NAME = 'Inner ring tags';
+  private static readonly INNER_RING_TAGS_DESC =
+    'Notes with any of these tags get a smaller ring inside the outer one '
+    + '(shown with or without the outer ring). Separate tags with commas; '
+    + 'the # is optional. Leave empty to show no inner ring.';
+  private static readonly INNER_RING_COLOR_NAME = 'Inner ring color';
+  private static readonly INNER_RING_COLOR_DESC = 'Color of the inner ring.';
   private static readonly BACKFILL_HEADING = 'File modifying actions';
   // "ids" not "'id' field": the sentence-case lint rule force-uppercases a
   // bare "id" to "ID", which would misrepresent the lowercase key we write.
@@ -67,8 +86,8 @@ export class VisitHistorySettingTab extends PluginSettingTab {
 
   private readonly refreshOpenHeatmapsSoon = debounce(
     () => this.visitHistoryPlugin.refreshOpenHeatmaps(), HEATMAP_REFRESH_DEBOUNCE_MS, true);
-  /** Raw attention-tags text as last typed (see attentionTagsDisplayText). */
-  private lastTypedAttentionTagsText: string | undefined;
+  /** Raw tag-list text as last typed, per field (see tagListDisplayText). */
+  private readonly lastTypedTagListText = new Map<AttentionTagListKey, string>();
 
   constructor(
     app: App,
@@ -129,15 +148,30 @@ export class VisitHistorySettingTab extends PluginSettingTab {
         },
       },
       {
-        name: VisitHistorySettingTab.ATTENTION_TAGS_NAME,
-        desc: VisitHistorySettingTab.ATTENTION_TAGS_DESC,
-        control: {
-          type: 'text',
-          key: ATTENTION_TAGS_KEY,
-          // Read/written as text via get/setControlValue (stored as a list).
-          defaultValue: AttentionTagRule.format(DEFAULT_ATTENTION_TAGS),
-          placeholder: AttentionTagRule.format(DEFAULT_ATTENTION_TAGS),
-        },
+        type: 'group',
+        heading: VisitHistorySettingTab.ATTENTION_RINGS_HEADING,
+        items: [
+          {
+            name: VisitHistorySettingTab.OUTER_RING_TAGS_NAME,
+            desc: VisitHistorySettingTab.OUTER_RING_TAGS_DESC,
+            control: VisitHistorySettingTab.tagListControl('attentionTags', DEFAULT_ATTENTION_TAGS),
+          },
+          {
+            name: VisitHistorySettingTab.OUTER_RING_COLOR_NAME,
+            desc: VisitHistorySettingTab.OUTER_RING_COLOR_DESC,
+            control: { type: 'color', key: 'attentionRingColor', defaultValue: DEFAULT_OUTER_ATTENTION_RING_COLOR },
+          },
+          {
+            name: VisitHistorySettingTab.INNER_RING_TAGS_NAME,
+            desc: VisitHistorySettingTab.INNER_RING_TAGS_DESC,
+            control: VisitHistorySettingTab.tagListControl('innerAttentionTags', DEFAULT_INNER_ATTENTION_TAGS),
+          },
+          {
+            name: VisitHistorySettingTab.INNER_RING_COLOR_NAME,
+            desc: VisitHistorySettingTab.INNER_RING_COLOR_DESC,
+            control: { type: 'color', key: 'innerAttentionRingColor', defaultValue: DEFAULT_INNER_ATTENTION_RING_COLOR },
+          },
+        ],
       },
       {
         type: 'group',
@@ -159,13 +193,23 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     ];
   }
 
+  /** A tag-list text field: read/written as text via get/setControlValue (stored as a list). */
+  private static tagListControl(key: AttentionTagListKey, defaults: readonly string[]): SettingTextControl {
+    return {
+      type: 'text',
+      key,
+      defaultValue: AttentionTagRule.format(defaults),
+      placeholder: AttentionTagRule.format(defaults),
+    };
+  }
+
   /**
    * Read a declarative control value from the plugin settings (the documented
-   * default), except the attention tags: stored as a list, shown as text.
+   * default), except the attention tag lists: stored as lists, shown as text.
    */
   getControlValue(key: string): unknown {
-    if (key === ATTENTION_TAGS_KEY) {
-      return this.attentionTagsDisplayText();
+    if (VisitHistorySettingTab.isAttentionTagListKey(key)) {
+      return this.tagListDisplayText(key);
     }
     // Boundary: Obsidian's declarative contract is generic (string key) over our typed settings.
     return (this.visitHistoryPlugin.settings as unknown as Record<string, unknown>)[key];
@@ -175,12 +219,16 @@ export class VisitHistorySettingTab extends PluginSettingTab {
    * Persist a declarative control value through the plugin's own save path
    * (single, explicit save; live-applied because the config seam reads the
    * settings live). Key-generic for `idleTimeoutSeconds`,
-   * `minFocusSecondsToRecord`, `heatmapFollowsFolderNotes`; the attention tags
-   * are parsed from text and re-render open heatmaps.
+   * `minFocusSecondsToRecord`, `heatmapFollowsFolderNotes`; the attention tag
+   * lists are parsed from text, and they and the ring colors re-render open heatmaps.
    */
   async setControlValue(key: string, value: unknown): Promise<void> {
-    if (key === ATTENTION_TAGS_KEY) {
-      await this.saveAttentionTagsText(typeof value === 'string' ? value : '');
+    if (VisitHistorySettingTab.isAttentionTagListKey(key)) {
+      await this.saveTagListText(key, typeof value === 'string' ? value : '');
+      return;
+    }
+    if (VisitHistorySettingTab.isAttentionRingColorKey(key)) {
+      await this.saveRingColor(key, value);
       return;
     }
     // Boundary: Obsidian's declarative persistence contract is generic
@@ -189,10 +237,26 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     await this.visitHistoryPlugin.saveSettings();
   }
 
+  private static isAttentionTagListKey(key: string): key is AttentionTagListKey {
+    return (ATTENTION_TAG_LIST_KEYS as readonly string[]).includes(key);
+  }
+
+  private static isAttentionRingColorKey(key: string): key is AttentionRingColorKey {
+    return (ATTENTION_RING_COLOR_KEYS as readonly string[]).includes(key);
+  }
+
   /** Text field → canonical tag list → persisted; open heatmaps re-render (debounced). */
-  private async saveAttentionTagsText(text: string): Promise<void> {
-    this.lastTypedAttentionTagsText = text;
-    this.visitHistoryPlugin.settings.attentionTags = AttentionTagRule.parse(text);
+  private async saveTagListText(key: AttentionTagListKey, text: string): Promise<void> {
+    this.lastTypedTagListText.set(key, text);
+    this.visitHistoryPlugin.settings[key] = AttentionTagRule.parse(text);
+    await this.visitHistoryPlugin.saveSettings();
+    this.refreshOpenHeatmapsSoon();
+  }
+
+  /** A `#rrggbb` color → persisted; open heatmaps re-render. Anything else is not persisted. */
+  private async saveRingColor(key: AttentionRingColorKey, value: unknown): Promise<void> {
+    if (!AttentionRingColor.isValid(value)) return;
+    this.visitHistoryPlugin.settings[key] = value.toLowerCase();
     await this.visitHistoryPlugin.saveSettings();
     this.refreshOpenHeatmapsSoon();
   }
@@ -203,9 +267,9 @@ export class VisitHistorySettingTab extends PluginSettingTab {
    * keystroke save, returning the canonical form would eat a trailing ","
    * mid-typing and block entering a second tag.
    */
-  private attentionTagsDisplayText(): string {
-    const stored = this.visitHistoryPlugin.settings.attentionTags;
-    const typed = this.lastTypedAttentionTagsText;
+  private tagListDisplayText(key: AttentionTagListKey): string {
+    const stored = this.visitHistoryPlugin.settings[key];
+    const typed = this.lastTypedTagListText.get(key);
     if (typed !== undefined && AttentionTagRule.format(AttentionTagRule.parse(typed)) === AttentionTagRule.format(stored)) {
       return typed;
     }
@@ -219,7 +283,20 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     this.displayIdleTimeoutSetting();
     this.displayMinFocusSetting();
     this.displayFollowFolderNotesSetting();
-    this.displayAttentionTagsSetting();
+
+    new Setting(this.containerEl)
+      .setName(VisitHistorySettingTab.ATTENTION_RINGS_HEADING)
+      .setHeading();
+    this.displayTagListSetting(
+      'attentionTags', VisitHistorySettingTab.OUTER_RING_TAGS_NAME,
+      VisitHistorySettingTab.OUTER_RING_TAGS_DESC, DEFAULT_ATTENTION_TAGS);
+    this.displayRingColorSetting(
+      'attentionRingColor', VisitHistorySettingTab.OUTER_RING_COLOR_NAME, VisitHistorySettingTab.OUTER_RING_COLOR_DESC);
+    this.displayTagListSetting(
+      'innerAttentionTags', VisitHistorySettingTab.INNER_RING_TAGS_NAME,
+      VisitHistorySettingTab.INNER_RING_TAGS_DESC, DEFAULT_INNER_ATTENTION_TAGS);
+    this.displayRingColorSetting(
+      'innerAttentionRingColor', VisitHistorySettingTab.INNER_RING_COLOR_NAME, VisitHistorySettingTab.INNER_RING_COLOR_DESC);
 
     new Setting(this.containerEl)
       .setName(VisitHistorySettingTab.BACKFILL_HEADING)
@@ -283,14 +360,23 @@ export class VisitHistorySettingTab extends PluginSettingTab {
         }));
   }
 
-  private displayAttentionTagsSetting(): void {
+  private displayTagListSetting(key: AttentionTagListKey, name: string, desc: string, defaults: readonly string[]): void {
     new Setting(this.containerEl)
-      .setName(VisitHistorySettingTab.ATTENTION_TAGS_NAME)
-      .setDesc(VisitHistorySettingTab.ATTENTION_TAGS_DESC)
+      .setName(name)
+      .setDesc(desc)
       .addText(text => text
-        .setPlaceholder(AttentionTagRule.format(DEFAULT_ATTENTION_TAGS))
-        .setValue(AttentionTagRule.format(this.visitHistoryPlugin.settings.attentionTags))
-        .onChange(value => this.saveAttentionTagsText(value)));
+        .setPlaceholder(AttentionTagRule.format(defaults))
+        .setValue(AttentionTagRule.format(this.visitHistoryPlugin.settings[key]))
+        .onChange(value => this.saveTagListText(key, value)));
+  }
+
+  private displayRingColorSetting(key: AttentionRingColorKey, name: string, desc: string): void {
+    new Setting(this.containerEl)
+      .setName(name)
+      .setDesc(desc)
+      .addColorPicker(picker => picker
+        .setValue(this.visitHistoryPlugin.settings[key])
+        .onChange(value => this.saveRingColor(key, value)));
   }
 
   private confirmAndRunDocIdBackfill(): void {

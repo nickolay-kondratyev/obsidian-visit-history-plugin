@@ -3,6 +3,7 @@ import type {
   App,
   SettingDefinitionControl,
   SettingDefinitionGroup,
+  SettingColorControl,
   SettingNumberControl,
   SettingTextControl,
   SettingToggleControl,
@@ -15,6 +16,7 @@ import {
   MIN_IDLE_TIMEOUT_SECONDS,
 } from '../settings';
 import type VisitHistoryPlugin from '../main';
+import { DEFAULT_INNER_ATTENTION_RING_COLOR, DEFAULT_OUTER_ATTENTION_RING_COLOR } from '../viewModel/AttentionRingColor';
 import type { DocIdBackfillService } from '../core/service/docId/DocIdBackfillService';
 import type { UserNotifier } from '../core/util/userComm/UserNotifier';
 
@@ -34,7 +36,13 @@ function buildTab(): VisitHistorySettingTab {
 
 /** A plugin fake that records how many times saveSettings() ran. */
 interface SpyPlugin {
-  settings: { idleTimeoutSeconds: number; attentionTags: string[] };
+  settings: {
+    idleTimeoutSeconds: number;
+    attentionTags: string[];
+    innerAttentionTags: string[];
+    attentionRingColor: string;
+    innerAttentionRingColor: string;
+  };
   saveCount: number;
   refreshCount: number;
   saveSettings: () => Promise<void>;
@@ -47,7 +55,13 @@ interface SpyPlugin {
  */
 function buildTabWithSpyPlugin(): { tab: VisitHistorySettingTab; plugin: SpyPlugin } {
   const plugin: SpyPlugin = {
-    settings: { idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS, attentionTags: ['#decision'] },
+    settings: {
+      idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
+      attentionTags: ['#decision'],
+      innerAttentionTags: ['#wait'],
+      attentionRingColor: DEFAULT_OUTER_ATTENTION_RING_COLOR,
+      innerAttentionRingColor: DEFAULT_INNER_ATTENTION_RING_COLOR,
+    },
     saveCount: 0,
     refreshCount: 0,
     saveSettings(): Promise<void> {
@@ -82,9 +96,29 @@ function followFolderNotesControl(): SettingToggleControl {
   return definition.control as SettingToggleControl;
 }
 
+function attentionRingsGroup(): SettingDefinitionGroup {
+  return buildTab().getSettingDefinitions()[3] as SettingDefinitionGroup;
+}
+
+/** Item `index` of the attention-rings group: 0 outer tags, 1 outer color, 2 inner tags, 3 inner color. */
+function attentionRingsItem(index: number): SettingDefinitionControl {
+  return attentionRingsGroup().items?.[index] as SettingDefinitionControl;
+}
+
 function attentionTagsControl(): SettingTextControl {
-  const definition = buildTab().getSettingDefinitions()[3] as SettingDefinitionControl;
-  return definition.control as SettingTextControl;
+  return attentionRingsItem(0).control as SettingTextControl;
+}
+
+function outerRingColorControl(): SettingColorControl {
+  return attentionRingsItem(1).control as SettingColorControl;
+}
+
+function innerAttentionTagsControl(): SettingTextControl {
+  return attentionRingsItem(2).control as SettingTextControl;
+}
+
+function innerRingColorControl(): SettingColorControl {
+  return attentionRingsItem(3).control as SettingColorControl;
 }
 
 function backfillGroup(): SettingDefinitionGroup {
@@ -217,6 +251,38 @@ describe('VisitHistorySettingTab', () => {
       expect(attentionTagsControl().defaultValue).toBe('#decision, #action');
     });
 
+    it('should group the ring settings under the attention-rings heading', () => {
+      expect(attentionRingsGroup().heading).toBe('Heatmap attention rings');
+    });
+
+    it('should name the ring settings outer first, then inner', () => {
+      const names = [0, 1, 2, 3].map(i => attentionRingsItem(i).name);
+
+      expect(names).toEqual(['Outer ring tags', 'Outer ring color', 'Inner ring tags', 'Inner ring color']);
+    });
+
+    it('should bind the inner-tags control to its own settings key', () => {
+      expect(innerAttentionTagsControl().key).toBe('innerAttentionTags');
+    });
+
+    it('should default the inner-tags control to #wait as text', () => {
+      expect(innerAttentionTagsControl().defaultValue).toBe('#wait');
+    });
+
+    it('should expose the outer ring color as a color control on its key', () => {
+      const control = outerRingColorControl();
+
+      expect([control.type, control.key, control.defaultValue])
+        .toEqual(['color', 'attentionRingColor', DEFAULT_OUTER_ATTENTION_RING_COLOR]);
+    });
+
+    it('should expose the inner ring color as a color control on its key', () => {
+      const control = innerRingColorControl();
+
+      expect([control.type, control.key, control.defaultValue])
+        .toEqual(['color', 'innerAttentionRingColor', DEFAULT_INNER_ATTENTION_RING_COLOR]);
+    });
+
     it('should group the backfill action under its heading', () => {
       // GIVEN the declarative definitions
       // WHEN reading the group heading
@@ -303,6 +369,88 @@ describe('VisitHistorySettingTab', () => {
       await tab.setControlValue('attentionTags', '#todo');
       // THEN open heatmaps are refreshed
       expect(plugin.refreshCount).toBe(1);
+    });
+  });
+
+  describe('inner attention tags as text', () => {
+    it('should read the stored inner list as text', () => {
+      const { tab } = buildTabWithSpyPlugin();
+
+      expect(tab.getControlValue('innerAttentionTags')).toBe('#wait');
+    });
+
+    it('should store typed inner text as the normalized tag list', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('innerAttentionTags', 'blocked, #Wait wait');
+
+      expect(plugin.settings.innerAttentionTags).toEqual(['#blocked', '#Wait']);
+    });
+
+    it('should leave the outer list alone when the inner list changes', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('innerAttentionTags', '#blocked');
+
+      expect(plugin.settings.attentionTags).toEqual(['#decision']);
+    });
+
+    it('should read back typed inner text per field (not the outer field\'s text)', async () => {
+      // GIVEN both fields mid-typing with trailing separators
+      const { tab } = buildTabWithSpyPlugin();
+      await tab.setControlValue('attentionTags', '#decision, ');
+      await tab.setControlValue('innerAttentionTags', '#wait, ');
+      // WHEN Obsidian re-reads the inner control
+      // THEN the inner field's own typed text comes back
+      expect(tab.getControlValue('innerAttentionTags')).toBe('#wait, ');
+    });
+
+    it('should re-render open heatmaps after an inner change', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('innerAttentionTags', '#blocked');
+
+      expect(plugin.refreshCount).toBe(1);
+    });
+  });
+
+  describe('ring colors', () => {
+    it('should store a picked outer color, lowercased', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('attentionRingColor', '#AABBCC');
+
+      expect(plugin.settings.attentionRingColor).toBe('#aabbcc');
+    });
+
+    it('should store a picked inner color', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('innerAttentionRingColor', '#112233');
+
+      expect(plugin.settings.innerAttentionRingColor).toBe('#112233');
+    });
+
+    it('should not persist an invalid color', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('attentionRingColor', 'orange');
+
+      expect([plugin.settings.attentionRingColor, plugin.saveCount]).toEqual([DEFAULT_OUTER_ATTENTION_RING_COLOR, 0]);
+    });
+
+    it('should re-render open heatmaps after a color change', async () => {
+      const { tab, plugin } = buildTabWithSpyPlugin();
+
+      await tab.setControlValue('innerAttentionRingColor', '#112233');
+
+      expect(plugin.refreshCount).toBe(1);
+    });
+
+    it('should read the stored color for the color control', () => {
+      const { tab } = buildTabWithSpyPlugin();
+
+      expect(tab.getControlValue('innerAttentionRingColor')).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
     });
   });
 });

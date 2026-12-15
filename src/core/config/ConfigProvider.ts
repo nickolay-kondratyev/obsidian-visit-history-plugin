@@ -1,4 +1,5 @@
 import { DevConfigOverrides } from './DevConfigOverridesReader';
+import type { AttentionRingColors } from '../../viewModel/AttentionMarkerRule';
 
 /**
  * Single seam for EFFECTIVE runtime config values. The rest of the plugin
@@ -26,10 +27,16 @@ export interface ConfigProvider {
   isHeatmapFollowingFolderNotes(): boolean;
 
   /**
-   * Note tags that put the attention marker on a heatmap file tile (canonical,
+   * Note tags that put the OUTER attention ring on a heatmap file tile (canonical,
    * `#`-prefixed). Read per heatmap refresh; a settings change refreshes open heatmaps.
    */
   getAttentionTags(): readonly string[];
+
+  /** Like getAttentionTags, for the INNER attention ring. */
+  getInnerAttentionTags(): readonly string[];
+
+  /** Outer + inner attention ring colors (`#rrggbb`). Read per heatmap refresh. */
+  getAttentionRingColors(): AttentionRingColors;
 }
 
 /**
@@ -42,6 +49,9 @@ export interface ConfigSettingsHost {
     readonly minFocusSecondsToRecord: number;
     readonly heatmapFollowsFolderNotes: boolean;
     readonly attentionTags: readonly string[];
+    readonly innerAttentionTags: readonly string[];
+    readonly attentionRingColor: string;
+    readonly innerAttentionRingColor: string;
   };
 }
 
@@ -82,5 +92,13 @@ export class ConfigProviderDefault implements ConfigProvider {
 
   getAttentionTags(): readonly string[] {
     return this.host.settings.attentionTags;
+  }
+
+  getInnerAttentionTags(): readonly string[] {
+    return this.host.settings.innerAttentionTags;
+  }
+
+  getAttentionRingColors(): AttentionRingColors {
+    return { outer: this.host.settings.attentionRingColor, inner: this.host.settings.innerAttentionRingColor };
   }
 }

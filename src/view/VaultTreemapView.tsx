@@ -8,6 +8,7 @@ import { FolderNoteRule } from '../viewModel/FolderNoteRule';
 import { NoteTags } from '../core/util/tag/NoteTags';
 import { AttentionTagRule } from '../viewModel/AttentionTagRule';
 import { HeatmapViewStateCodec } from '../viewModel/HeatmapViewState';
+import { AttentionMarkerRule } from '../viewModel/AttentionMarkerRule';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -266,8 +267,18 @@ export class VaultTreemapView extends ItemView {
         onFolderPathChange={this.handleFolderPathChange}
         onRestoreModifiedTimesFromGit={hasGitRepo ? this.handleRestoreFromGit : undefined}
         registerFollowFolder={this.registerFollowFolder}
-        attentionTagRule={new AttentionTagRule(this.pluginFactory.configProvider.getAttentionTags())}
+        attentionMarkerRule={this.attentionMarkerRule()}
       />,
+    );
+  }
+
+  /** The attention rings from the live settings (rebuilt per refresh — a settings change refreshes open heatmaps). */
+  private attentionMarkerRule(): AttentionMarkerRule {
+    const config = this.pluginFactory.configProvider;
+    return new AttentionMarkerRule(
+      new AttentionTagRule(config.getAttentionTags()),
+      new AttentionTagRule(config.getInnerAttentionTags()),
+      config.getAttentionRingColors(),
     );
   }
 }

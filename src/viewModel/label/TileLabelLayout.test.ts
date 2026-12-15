@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TileLabelLayout, type LabelFont, type TileLabels } from './TileLabelLayout';
 import { FakeCharWidthMeasurer } from '../../testSupport/FakeCharWidthMeasurer';
+import type { AttentionRings } from '../AttentionMarkerRule';
 
 // GIVEN all label fonts at 10 px over fake widths (Latin 6 px) →
 // line height 12, pad 3, title needs width > 35.
@@ -216,16 +217,24 @@ describe('TileLabelLayout', () => {
     describe('attention marker', () => {
       // GIVEN outer diameter = 38% of the shorter on-screen side, clamped to [20, 64];
       // ring stroke = 12% of the diameter; min tile side 20 + 2 × 3 pad = 26.
-      const WITH_MARKER = true;
+      const WITH_MARKER: AttentionRings = { outer: true, inner: false };
+      const INNER_ONLY: AttentionRings = { outer: false, inner: true };
+      const BOTH: AttentionRings = { outer: true, inner: true };
       // 14 chars × 6 = 84 px: fits one line of width 90 − 6.
       const NAME_84PX = 'abcdefghijklmn';
 
       function outerRadius(labels: TileLabels): number | undefined {
-        return labels.marker ? labels.marker.rPx + labels.marker.haloStrokePx / 2 : undefined;
+        const ring = labels.marker?.outer;
+        return ring ? ring.rPx + ring.haloStrokePx / 2 : undefined;
+      }
+
+      function innerRadius(labels: TileLabels): number | undefined {
+        const ring = labels.marker?.inner;
+        return ring ? ring.rPx + ring.haloStrokePx / 2 : undefined;
       }
 
       it('should not place a marker when not asked for', () => {
-        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], false);
+        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], undefined);
 
         expect(labels.marker).toBeUndefined();
       });
@@ -233,7 +242,7 @@ describe('TileLabelLayout', () => {
       it('should center the marker on the tile', () => {
         const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
 
-        expect([labels.marker?.cxPx, labels.marker?.cyPx]).toEqual([50, 30]);
+        expect([labels.marker?.outer?.cxPx, labels.marker?.outer?.cyPx]).toEqual([50, 30]);
       });
 
       it('should size the marker from the shorter tile side', () => {
@@ -261,7 +270,7 @@ describe('TileLabelLayout', () => {
         // diameter 64 × 0.12
         const labels = layout.leafLabels({ width: 400, height: 400 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
 
-        expect(labels.marker?.ringStrokePx).toBeCloseTo(7.68);
+        expect(labels.marker?.outer?.ringStrokePx).toBeCloseTo(7.68);
       });
 
       it('should show the marker on a tile exactly at the minimum size', () => {
@@ -300,6 +309,71 @@ describe('TileLabelLayout', () => {
 
       it('should never place a marker on a collapsed folder tile', () => {
         const labels = layout.collapsedFolderLabels({ width: 100, height: 60 }, ZOOM_1, 'dir', '12');
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should place only the inner ring for an inner-only match', () => {
+        const labels = layout.leafLabels({ width: 100, height: 100 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
+
+        // Inner presence checked too, else a missing marker would pass vacuously.
+        expect([labels.marker?.outer, labels.marker?.inner !== undefined]).toEqual([undefined, true]);
+      });
+
+      it('should center the inner ring on the tile', () => {
+        const labels = layout.leafLabels({ width: 100, height: 80 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
+
+        expect([labels.marker?.inner?.cxPx, labels.marker?.inner?.cyPx]).toEqual([50, 40]);
+      });
+
+      it('should size the inner ring at half the outer diameter', () => {
+        // 400 → outer diameter 64 → inner 32 → outer radius 16
+        const labels = layout.leafLabels({ width: 400, height: 400 }, ZOOM_1, 'a.md', undefined, [], BOTH);
+
+        expect(innerRadius(labels)).toBeCloseTo(16);
+      });
+
+      it('should fit the inner ring inside the outer ring\'s halo hole', () => {
+        const labels = layout.leafLabels({ width: 400, height: 400 }, ZOOM_1, 'a.md', undefined, [], BOTH);
+        const outer = labels.marker?.outer;
+        const holeRadius = outer ? outer.rPx - outer.haloStrokePx / 2 : 0;
+
+        expect(innerRadius(labels)).toBeLessThan(holeRadius);
+      });
+
+      it('should size an inner-only ring like the outer ring would be', () => {
+        // GIVEN the same tile with an outer-only and an inner-only match
+        const alone = layout.leafLabels({ width: 100, height: 80 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
+        const outerOnly = layout.leafLabels({ width: 100, height: 80 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        // THEN the lone inner ring takes the outer ring's spot and size
+        expect(alone.marker?.inner).toEqual(outerOnly.marker?.outer);
+      });
+
+      it('should show the inner ring just above its minimum size', () => {
+        // shorter side 64 → outer 24.32, inner 12.16 ≥ 12
+        const labels = layout.leafLabels({ width: 100, height: 64 }, ZOOM_1, 'a.md', undefined, [], BOTH);
+
+        expect(labels.marker?.inner).toBeDefined();
+      });
+
+      it('should hide the inner ring when it would be too small, keeping the outer ring', () => {
+        // shorter side 60 → outer 22.8, inner 11.4 < 12
+        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], BOTH);
+
+        expect([labels.marker?.outer !== undefined, labels.marker?.inner]).toEqual([true, undefined]);
+      });
+
+      it('should keep an inner-only ring on a mid-size tile', () => {
+        // GIVEN a tile where the nested inner ring would be too small (outer 22.8)
+        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
+
+        // THEN the lone inner ring still shows
+        expect(labels.marker?.inner).toBeDefined();
+      });
+
+      it('should place no marker for an inner-only match on a tile below the marker minimum', () => {
+        const labels = layout.leafLabels({ width: 100, height: 20 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
 
         expect(labels.marker).toBeUndefined();
       });
