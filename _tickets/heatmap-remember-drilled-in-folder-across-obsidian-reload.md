@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T19:20:34Z
 id: tid_301_e
 title: "Heatmap: remember drilled-in folder across Obsidian reload"
-status: open
+status: closed
 deps: [tid_300_e]
 links: []
 created_iso: 2026-12-15T18:46:53Z
-status_updated_iso: 2026-12-15T18:46:53Z
+status_updated_iso: 2026-12-15T19:20:34Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
