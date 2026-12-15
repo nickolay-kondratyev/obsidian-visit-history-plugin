@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T18:41:11Z
 id: tid_298_e
 title: "Heatmap: setting to hide empty files"
-status: in_progress
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T18:32:09Z
-status_updated_iso: 2026-12-15T18:32:12Z
+status_updated_iso: 2026-12-15T18:41:11Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
