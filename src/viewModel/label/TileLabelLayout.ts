@@ -37,12 +37,20 @@ export interface LabelLine {
   readonly baselinePx: number;
 }
 
-/** The attention marker (donut) circle in ON-SCREEN px relative to the tile's top-left corner. */
+/**
+ * The attention marker (donut) in ON-SCREEN px relative to the tile's top-left
+ * corner. Drawn as a halo ring under the orange ring, both on the same
+ * centerline; the outer extent is `rPx + haloStrokePx / 2`.
+ */
 export interface MarkerSpot {
   readonly cxPx: number;
   readonly cyPx: number;
-  /** Ring centerline radius; the ring's stroke width lives in styles.css. */
+  /** Ring centerline radius. */
   readonly rPx: number;
+  /** Orange ring stroke width; scales with the marker size. */
+  readonly ringStrokePx: number;
+  /** Contrast halo stroke width (wider than the ring, drawn under it). */
+  readonly haloStrokePx: number;
 }
 
 export interface TileLabels {
@@ -52,7 +60,7 @@ export interface TileLabels {
   readonly corner: LabelLine | undefined;
   /** File tiles only: one tag line right under the title, when it fits. */
   readonly tags: LabelLine | undefined;
-  /** File tiles only: the top-right attention marker, when asked for and the tile is big enough. */
+  /** File tiles only: the attention marker centered on the tile, when asked for and the tile is big enough. */
   readonly marker: MarkerSpot | undefined;
 }
 
@@ -75,16 +83,18 @@ const FOLDER_LABEL_MIN_HEIGHT_PX = 14;
 const TOP_FOLDER_BASELINE_PX = 14;
 const FOLDER_BASELINE_PX = 12;
 const TOP_FOLDER_DEPTH = 1;
-/** Ring centerline radius of the attention marker. */
-const MARKER_RADIUS_PX = 5;
-/**
- * Square the marker occupies in the tile's top-right corner: ring + its
- * outline halo (styles.css stroke widths) + breathing room. Title and tag
- * lines give up this width so text never runs under the ring.
- */
-const MARKER_BOX_PX = 18;
-/** A tile shows the marker only when its on-screen rect fits the box plus padding on both axes. */
-const MARKER_MIN_TILE_PX = MARKER_BOX_PX + 2 * LABEL_PAD_PX;
+/** Attention marker outer diameter (incl. halo) as a share of the tile's shorter on-screen side. */
+const MARKER_DIAMETER_TO_TILE_SIDE = 0.38;
+/** Smallest marker outer diameter; a tile that can't fit it (plus padding) shows no marker. */
+const MARKER_MIN_DIAMETER_PX = 20;
+/** Largest marker outer diameter — the donut never dominates a huge tile. */
+const MARKER_MAX_DIAMETER_PX = 64;
+/** Orange ring stroke as a share of the outer diameter. */
+const MARKER_RING_STROKE_TO_DIAMETER = 0.12;
+/** Halo stroke relative to the ring stroke — the halo shows on both sides of the ring. */
+const MARKER_HALO_TO_RING_STROKE = 2;
+/** A tile shows the marker only when its shorter on-screen side fits the minimum diameter plus padding. */
+const MARKER_MIN_TILE_PX = MARKER_MIN_DIAMETER_PX + 2 * LABEL_PAD_PX;
 
 /**
  * Decides which treemap labels show and where, from each tile's ON-SCREEN
@@ -96,8 +106,8 @@ const MARKER_MIN_TILE_PX = MARKER_BOX_PX + 2 * LABEL_PAD_PX;
  * bottom line, so the title never overlaps it. A file tile's tags take ONE
  * smaller line right under the title — only in height the title left unused
  * (the name keeps priority), never over the corner band. An attention marker
- * (file tiles) sits in the top-right corner; title + tag lines then give up its
- * width. Folder headers are one line
+ * (file tiles) is centered on the tile, sized from its shorter side; labels keep
+ * their full width and are drawn over it. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */
 export class TileLabelLayout {
@@ -169,10 +179,8 @@ export class TileLabelLayout {
     // its own bottom band [height − pad − lh, height − pad] free.
     const titleBottom = corner ? height - LABEL_PAD_PX - this.lineHeightPx : height;
     const lineCount = Math.min(maxTitleLines, Math.floor((titleBottom - LABEL_PAD_PX) / this.lineHeightPx));
-    // The marker's box is not title space: the min-width guard applies to what is left.
-    const titleAreaWidth = width - (marker ? MARKER_BOX_PX : 0);
-    const textWidth = titleAreaWidth - 2 * LABEL_PAD_PX;
-    const lines = titleAreaWidth > this.titleMinWidthPx
+    const textWidth = width - 2 * LABEL_PAD_PX;
+    const lines = width > this.titleMinWidthPx
       ? this.tileFitter.fitLines(title, textWidth, lineCount)
       : [];
     return {
@@ -187,11 +195,18 @@ export class TileLabelLayout {
     };
   }
 
-  /** Top-right corner, when the on-screen tile fits the marker box on both axes. */
+  /** Tile center, diameter from the shorter side (clamped); none when the tile can't fit the minimum. */
   private markerSpot(width: number, height: number): MarkerSpot | undefined {
-    if (width < MARKER_MIN_TILE_PX || height < MARKER_MIN_TILE_PX) return undefined;
-    const half = MARKER_BOX_PX / 2;
-    return { cxPx: width - LABEL_PAD_PX - half, cyPx: LABEL_PAD_PX + half, rPx: MARKER_RADIUS_PX };
+    const shorterSide = Math.min(width, height);
+    if (shorterSide < MARKER_MIN_TILE_PX) return undefined;
+    const diameter = Math.min(
+      MARKER_MAX_DIAMETER_PX,
+      Math.max(MARKER_MIN_DIAMETER_PX, shorterSide * MARKER_DIAMETER_TO_TILE_SIDE),
+    );
+    const ringStrokePx = diameter * MARKER_RING_STROKE_TO_DIAMETER;
+    const haloStrokePx = ringStrokePx * MARKER_HALO_TO_RING_STROKE;
+    // The halo is the outermost stroke: its outer edge sits at r + halo / 2 = diameter / 2.
+    return { cxPx: width / 2, cyPx: height / 2, rPx: (diameter - haloStrokePx) / 2, ringStrokePx, haloStrokePx };
   }
 
   /** The tag line (at most `textWidth` wide) right under `titleLineCount` title lines, if it fits above `bottomPx`. */

@@ -12,7 +12,7 @@ interface LeafNodeProps {
   hovered: boolean;
   /** Selected by a touch tap (its details card is open). */
   selected: boolean;
-  /** The note carries an attention tag → orange donut in the tile's top-right corner. */
+  /** The note carries an attention tag → orange donut centered on the tile. */
   attentionMarked: boolean;
   colorMode: ColorMode;
   gradKey: GradientKey;
@@ -100,10 +100,11 @@ export function LeafNode({
         fillOpacity={opacity}
         className={leafBgClassName(hovered, selected)}
       />
+      {/* Marker before labels: text paints over the ring where they overlap on small tiles. */}
+      {labels?.marker && <AttentionMarker spot={labels.marker} zoomScale={zoomScale} />}
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="leaf-node__field-ago" />
       )}
-      {labels?.marker && <AttentionMarker spot={labels.marker} zoomScale={zoomScale} />}
     </svg>
   );
 }

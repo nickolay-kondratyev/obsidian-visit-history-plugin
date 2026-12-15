@@ -274,8 +274,7 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 ## Attention marker
 
 An orange donut (ring, no fill, over a darker halo ring — readable on any fill,
-light + dark) in a file tile's top-right corner when its note carries an
-attention tag.
+light + dark) centered on a file tile when its note carries an attention tag.
 
 - Tags: setting `attentionTags` (Settings → Visit History → "Heatmap attention
   tags", one comma/space-separated text field; default `#decision, #action`).
@@ -284,9 +283,12 @@ attention tag.
   (exact tag, case-insensitive; `#decision` does not match `#decision/done`).
   md only — matches `VaultNode.tags`.
 - Placement: `TileLabelLayout` (`TileLabels.marker`), on-screen px in a
-  `scale(1 / zoom)` group (`AttentionMarker`) — constant size at every zoom.
-  Hidden on tiles smaller than its box; title + tag lines give up the box width,
-  so text never runs under it. Not on the tooltip / touch details card.
+  `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. Outer
+  diameter (incl. halo) = 38% of the tile's shorter ON-SCREEN side, clamped to
+  20–64 px; ring stroke = 12% of it (halo twice that), so zooming in grows it up
+  to the cap. Hidden when the shorter side is below 26 px (min + padding).
+  Labels keep their full width; they are drawn after the ring, so text paints
+  over it where they overlap. Not on the tooltip / touch details card.
 - Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
   `VaultTreemapView.refresh` builds the rule from `ConfigProvider.getAttentionTags`.
 
