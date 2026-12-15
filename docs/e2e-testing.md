@@ -29,7 +29,9 @@ keeping an edited minute bound across a switch to days and back
 files" hiding a frontmatter-only note and showing it again once it gets body text
 (`heatmapHideEmptyFiles.e2e.ts`; writes a panel screenshot to `.out/`), the orange attention
 marker on a `#decision` tile but not an untagged one, moving live on a Settings edit
-(`heatmapAttentionMarker.e2e.ts`; dark + light screenshots to `.out/`), and the heatmap's
+(`heatmapAttentionMarker.e2e.ts`; dark + light screenshots to `.out/`), folder-name readability
+on nested + collapsed folders (`heatmapFolderLabelsScreenshot.e2e.ts` — journey assert only;
+dark + light screenshots to `.out/`), and the heatmap's
 clustered-timestamps banner — shown on a vault whose notes share one modified time, absent
 when the times are spread (`heatmapClusteredTimestamps.e2e.ts`), and its "Restore from git"
 button — a synced git vault ends with commit times on disk and in `TFile.stat.mtime`, content

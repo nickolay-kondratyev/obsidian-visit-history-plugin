@@ -371,7 +371,11 @@ for computed values like gradient previews and per-node cell fills).
 Theme-awareness: chrome AND the treemap canvas derive from Obsidian theme
 vars (`--vt-*` mapping at the top of `styles.css`). Folder chrome uses
 `color-mix` over `--vt-text`/`--vt-bg` (depth tiers `folder-node__bg--d1..d4`,
-deeper = closer to text color); leaf labels are white with a dark halo
+deeper = closer to text color); folder headers outrank the file names inside
+them — semibold muted text, top level bold full text (`.folder-node__label`,
+10 / 12 px; must stay inside the 16 / 20 px header strip), collapsed-folder
+names get a brighter fill + heavier halo (paint only, same font as file names
+so their fit stays exact); leaf labels are white with a dark halo
 (`paint-order: stroke`) so they stay readable over any cell color in both
 themes; `body.theme-light` swaps the type fg tints to their darker badge
 shades for chip/badge contrast. Floating surfaces (popovers, config panel,
