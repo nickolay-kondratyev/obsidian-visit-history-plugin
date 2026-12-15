@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T18:56:36Z
 id: tid_300_e
 title: "Heatmap: make folder names easier to read"
-status: open
+status: closed
 deps: [tid_fzvc8j17a0vjmw_e]
 links: []
 created_iso: 2026-12-15T18:41:26Z
-status_updated_iso: 2026-12-15T18:41:26Z
+status_updated_iso: 2026-12-15T18:56:36Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
