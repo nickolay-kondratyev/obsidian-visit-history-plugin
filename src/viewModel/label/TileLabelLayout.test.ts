@@ -213,6 +213,68 @@ describe('TileLabelLayout', () => {
       });
     });
 
+    describe('attention marker', () => {
+      // GIVEN marker box 18 + pad 3 → top-right center at (width − 12, 12); min tile 24 × 24.
+      const WITH_MARKER = true;
+      // 14 chars × 6 = 84 px: fits one line of width 90 − 6, not 90 − 6 − 18.
+      const NAME_84PX = 'abcdefghijklmn';
+
+      it('should not place a marker when not asked for', () => {
+        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], false);
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should place the marker in the top-right corner', () => {
+        const labels = layout.leafLabels({ width: 100, height: 60 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(labels.marker).toEqual({ cxPx: 88, cyPx: 12, rPx: 5 });
+      });
+
+      it('should show the marker on a tile exactly at the minimum size', () => {
+        const labels = layout.leafLabels({ width: 24, height: 24 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(labels.marker).toBeDefined();
+      });
+
+      it('should hide the marker on a tile too narrow for it', () => {
+        const labels = layout.leafLabels({ width: 23, height: 60 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should hide the marker on a tile too short for it', () => {
+        const labels = layout.leafLabels({ width: 100, height: 23 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should keep the marker at a constant on-screen spot when zoomed', () => {
+        // 50 × 30 at zoom 2 = 100 × 60 on screen
+        const labels = layout.leafLabels({ width: 50, height: 30 }, 2, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(labels.marker).toEqual({ cxPx: 88, cyPx: 12, rPx: 5 });
+      });
+
+      it('should fit the title in full when there is no marker (control)', () => {
+        const labels = layout.leafLabels({ width: 90, height: 24 }, ZOOM_1, NAME_84PX, undefined, [], false);
+
+        expect(titleTexts(labels)).toEqual([NAME_84PX]);
+      });
+
+      it('should make the title give up the marker width', () => {
+        const labels = layout.leafLabels({ width: 90, height: 24 }, ZOOM_1, NAME_84PX, undefined, [], WITH_MARKER);
+
+        expect(titleTexts(labels)).not.toEqual([NAME_84PX]);
+      });
+
+      it('should never place a marker on a collapsed folder tile', () => {
+        const labels = layout.collapsedFolderLabels({ width: 100, height: 60 }, ZOOM_1, 'dir', '12');
+
+        expect(labels.marker).toBeUndefined();
+      });
+    });
+
     describe('zoom', () => {
       // GIVEN a tile too small for any label at zoom 1
       const tinyTile = { width: 20, height: 10 };

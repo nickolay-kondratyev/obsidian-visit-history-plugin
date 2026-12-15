@@ -528,7 +528,7 @@ declare global {
         enablePlugin(id: string): Promise<void>;
         disablePlugin(id: string): Promise<void>;
       };
-      setting: { open(): void; close(): void };
+      setting: { open(): void; close(): void; openTabById(id: string): void };
       isMobile: boolean;
       emulateMobile(enabled: boolean): void;
     };

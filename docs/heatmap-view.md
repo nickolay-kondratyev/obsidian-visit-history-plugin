@@ -271,6 +271,25 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 - Perf: fitting is memoized per node on (size, zoom scale, text), so pan and
   hover never re-fit; layout is untouched by zoom.
 
+## Attention marker
+
+An orange donut (ring, no fill, over a darker halo ring — readable on any fill,
+light + dark) in a file tile's top-right corner when its note carries an
+attention tag.
+
+- Tags: setting `attentionTags` (Settings → Visit History → "Heatmap attention
+  tags", one comma/space-separated text field; default `#decision, #action`).
+  NOT in the in-view config panel. `AttentionTagRule` owns the list format
+  (trim, `#` added, empties dropped, case-insensitive dedupe) and the match
+  (exact tag, case-insensitive; `#decision` does not match `#decision/done`).
+  md only — matches `VaultNode.tags`.
+- Placement: `TileLabelLayout` (`TileLabels.marker`), on-screen px in a
+  `scale(1 / zoom)` group (`AttentionMarker`) — constant size at every zoom.
+  Hidden on tiles smaller than its box; title + tag lines give up the box width,
+  so text never runs under it. Not on the tooltip / touch details card.
+- Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
+  `VaultTreemapView.refresh` builds the rule from `ConfigProvider.getAttentionTags`.
+
 ## Heatmap coloring
 
 - `heatColor(ts)`: newer than `hotMs` → hot color; older than `coldMs` →

@@ -17,6 +17,7 @@ import { isWithinArchive } from '../../viewModel/pruneArchiveFolders';
 import type { TileSizing } from '../../viewModel/tileSize';
 import { ClusteredTimestampsRule } from '../../viewModel/ClusteredTimestampsRule';
 import { LeafColorRule } from '../../viewModel/LeafColorRule';
+import type { AttentionTagRule } from '../../viewModel/AttentionTagRule';
 
 interface AppProps {
   data: VaultNode;
@@ -49,6 +50,8 @@ interface AppProps {
    * whenever it changes). The host calls it when a folder note is opened.
    */
   registerFollowFolder?: (followFolder: (folderPath: string) => void) => void;
+  /** Which file tiles get the attention marker (from Settings → Visit History; a change re-renders). */
+  attentionTagRule: AttentionTagRule;
 }
 
 /**
@@ -78,6 +81,7 @@ export function App({
   onAtVaultRootChange,
   onRestoreModifiedTimesFromGit,
   registerFollowFolder,
+  attentionTagRule,
 }: AppProps) {
   const [config, setConfig] = useState<HeatmapConfig>(() => configStore.load());
   /** The single open header panel — at most one popover/panel at a time. */
@@ -337,6 +341,7 @@ export function App({
         showArchived={showArchived}
         filter={treeFilter}
         hideEmptyFiles={config.hideEmptyFiles}
+        attentionTagRule={attentionTagRule}
         colorMode={config.colorMode}
         gradKey={config.gradKey}
         field={config.field}
