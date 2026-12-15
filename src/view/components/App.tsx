@@ -12,7 +12,7 @@ import type { HeatmapConfigStore } from '../../viewModel/HeatmapConfigStore';
 import type { ContentTermMatcher } from '../../viewModel/ContentTermMatcher';
 import { FILTER_TERM_KEY_SEP, FilterTermOps } from '../../viewModel/FilterTermOps';
 import type { HeatmapTreeFilter } from '../../viewModel/filterVaultTree';
-import { findFolderTrail } from '../../viewModel/folderTrail';
+import { findFolderTrail, findNearestFolderTrail } from '../../viewModel/folderTrail';
 import { isWithinArchive } from '../../viewModel/pruneArchiveFolders';
 import type { TileSizing } from '../../viewModel/tileSize';
 import { ClusteredTimestampsRule } from '../../viewModel/ClusteredTimestampsRule';
@@ -27,17 +27,26 @@ interface AppProps {
   /** Resolves CONTENT filter terms to matching file paths (async, Obsidian-backed). */
   contentTermMatcher: ContentTermMatcher;
   /**
-   * Vault folder path to start drilled into (e.g. from the file-tree context
-   * menu). Read once on mount; the host remounts App (via React key) when it
-   * changes. Ignored when the path is absent from the tree.
+   * Vault folder path to start drilled into (file-tree context menu target, or
+   * the drill position restored after a reload). Read once on mount; the host
+   * remounts App (via React key) to re-target. A path absent from the tree
+   * renders its nearest existing ancestor (vault root at worst).
    */
   initialFolderPath?: string;
+  /**
+   * Reports the drilled-in folder path (undefined = vault root) on mount and
+   * whenever it changes, so the host can persist it across reloads. Reports
+   * the nav INTENT (raw folderSegments), not the resolved trail: a folder
+   * briefly missing from the tree (e.g. not yet indexed) must not overwrite
+   * the remembered position.
+   */
+  onFolderPathChange?: (folderPath: string | undefined) => void;
   /**
    * Reports whether the view is CURRENTLY rendering the whole-vault root
    * (fired on mount and whenever it flips). The ItemView host uses it so the
    * "open vault heatmap" command can reveal an existing vault-root heatmap
    * instead of opening a duplicate. Derived from the RENDERED trail, not raw
-   * folderSegments — an unresolvable path falls back to rendering the root.
+   * folderSegments — an unresolvable path renders its nearest ancestor (or the root).
    */
   onAtVaultRootChange?: (atRoot: boolean) => void;
   /**
@@ -79,6 +88,7 @@ export function App({
   contentTermMatcher,
   initialFolderPath,
   onAtVaultRootChange,
+  onFolderPathChange,
   onRestoreModifiedTimesFromGit,
   registerFollowFolder,
   attentionTagRule,
@@ -225,14 +235,9 @@ export function App({
   );
 
   // Ancestor trail derived against the canonical tree; an unresolvable path
-  // (folder deleted/renamed) falls back to the vault root — no ghost breadcrumb.
-  const trail = useMemo(
-    () =>
-      folderSegments.length > 0
-        ? (findFolderTrail(data, folderSegments.join('/')) ?? [])
-        : [],
-    [data, folderSegments],
-  );
+  // (folder deleted/renamed) falls back to its nearest existing ancestor
+  // (vault root at worst) — no ghost breadcrumb.
+  const trail = useMemo(() => findNearestFolderTrail(data, folderSegments), [data, folderSegments]);
   const currentRoot: VaultNode | null =
     trail.length > 0 ? trail[trail.length - 1]! : null;
 
@@ -241,7 +246,7 @@ export function App({
       // Clicked segments are RELATIVE to the RENDERED root (TreemapViz builds
       // its hierarchy over currentRoot ?? data). Append to the RESOLVED trail
       // rather than raw state so a stale unresolvable path cannot poison the
-      // next click (trail is [] then — the click resolves from vault root).
+      // next click (the trail then ends at the rendered ancestor).
       setFolderSegments([...trail.map(n => n.name), ...relativeSegments]);
     },
     [trail],
@@ -249,7 +254,7 @@ export function App({
 
   // Host-driven drill (folder note opened). Ignored when the folder is not in
   // the tree (e.g. it holds no tracked files yet): an unresolvable path would
-  // fall back to the vault root, yanking the user away from where they were.
+  // fall back to an ancestor, yanking the user away from where they were.
   const followFolder = useCallback(
     (folderPath: string) => {
       if (findFolderTrail(data, folderPath)) setFolderSegments(folderPath.split('/'));
@@ -259,6 +264,12 @@ export function App({
   useEffect(() => {
     registerFollowFolder?.(followFolder);
   }, [followFolder, registerFollowFolder]);
+
+  // Report the drill position to the host (persisted per leaf for reloads).
+  const folderPathIntent = folderSegments.length > 0 ? folderSegments.join('/') : undefined;
+  useEffect(() => {
+    onFolderPathChange?.(folderPathIntent);
+  }, [folderPathIntent, onFolderPathChange]);
 
   const handleBack = useCallback(() => {
     setFolderSegments(trail.slice(0, -1).map(n => n.name));
@@ -270,7 +281,7 @@ export function App({
 
   // Report vault-root state to the ItemView host (empty trail = rendering the
   // whole-vault root). Derived from the RENDERED trail so an unresolvable path
-  // — which falls back to the root — is reported truthfully.
+  // — which falls back to an ancestor/the root — is reported truthfully.
   const atVaultRoot = trail.length === 0;
   useEffect(() => {
     onAtVaultRootChange?.(atVaultRoot);

@@ -334,6 +334,32 @@ export class ObsidianHarness {
     });
   }
 
+  /**
+   * Reloads the app like "Reload app without saving" (`app:reload`) — a real restart of
+   * the renderer: the workspace layout comes back from `.obsidian/workspace.json`, so
+   * wait for the state under test to be saved there first. Our plugin is listed in
+   * `community-plugins.json` beforehand, so — as in a user's vault — Obsidian loads it
+   * during startup BEFORE restoring the layout (enabling it afterwards, like
+   * emulateMobile does, would leave our restored leaves as unknown-view placeholders).
+   */
+  async reloadApp(): Promise<void> {
+    writeFileSync(join(this.vaultDir, '.obsidian', 'community-plugins.json'), JSON.stringify([PLUGIN_ID]));
+    const reloaded = this.page.waitForEvent('load');
+    // The evaluate may reject when the reload tears down its execution context; the
+    // `load` wait + the check below are what prove the reload happened.
+    const ran = await this.page
+      .evaluate(() => window.app.commands.executeCommandById('app:reload'))
+      .catch(() => undefined);
+    // false = the command never ran, so no `load` will come — fail now instead of timing out.
+    if (ran === false) throw new Error('reloadApp: command app:reload did not run');
+    await reloaded;
+    await this.page.waitForFunction(
+      (pluginId) => window.app?.workspace?.layoutReady === true && !!window.app.plugins.plugins[pluginId],
+      PLUGIN_ID,
+      { timeout: 30_000 },
+    );
+  }
+
   /** Runs a command by its full id (`<plugin-id>:<command-id>`); throws when it did not run. */
   async runCommand(commandId: string): Promise<void> {
     const ran = await this.page.evaluate((id) => window.app.commands.executeCommandById(id), commandId);
@@ -507,6 +533,7 @@ declare global {
         getLeavesOfType(viewType: string): ObsidianLeaf[];
         setActiveLeaf(leaf: ObsidianLeaf, params: { focus: boolean }): void;
         openPopoutLeaf(): ObsidianLeaf;
+        revealLeaf(leaf: ObsidianLeaf): Promise<void>;
         leftSplit: { collapsed: boolean; collapse(): void };
         rightSplit: { collapsed: boolean; collapse(): void };
       };

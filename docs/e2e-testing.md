@@ -17,6 +17,8 @@ confirm records under the new name (`userNameModal.e2e.ts`),
 the interim-top-dir → `.plugin_data/visit_history` migration (`pluginDataMoveMigration.e2e.ts`),
 the inline-note key journey (`inlineNote.e2e.ts`: content moved, note2 trashed, history merged in),
 inlining via the embed icon in live preview (`inlineNoteEmbedIcon.e2e.ts`),
+a heatmap staying drilled into its folder across a real app reload (`heatmapRemembersDrillDown.e2e.ts`,
+via `ObsidianHarness.reloadApp`),
 heatmap touch taps with REAL touch input (`heatmapTouchTap.e2e.ts`: tap a file → details
 card, tap Open → file active; writes a card screenshot to `.out/`), a horizontal swipe on
 the heatmap canvas in Obsidian's mobile UI panning without opening the side drawer

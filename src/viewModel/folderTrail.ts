@@ -12,11 +12,24 @@ import type { VaultNode } from '../core/data/VaultNode';
  *          tracked files, so it was never added to the tree).
  */
 export function findFolderTrail(root: VaultNode, folderPath: string): VaultNode[] | null {
+  const segments = folderPath.split('/');
+  const trail = findNearestFolderTrail(root, segments);
+  return trail.length === segments.length ? trail : null;
+}
+
+/**
+ * Like {@link findFolderTrail}, but never fails: resolves the LONGEST prefix
+ * of the folder path `segments` that exists as a folder in the tree. A
+ * deleted/renamed (or not-yet-indexed) folder thus falls back to its nearest
+ * existing ancestor, or `[]` (the vault root) when even the first segment is
+ * missing (or `segments` is empty).
+ */
+export function findNearestFolderTrail(root: VaultNode, segments: readonly string[]): VaultNode[] {
   const trail: VaultNode[] = [];
   let node = root;
-  for (const part of folderPath.split('/')) {
+  for (const part of segments) {
     const child = node.children?.find(c => c.name === part && c.children);
-    if (!child) return null;
+    if (!child) break;
     trail.push(child);
     node = child;
   }

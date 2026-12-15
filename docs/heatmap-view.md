@@ -33,9 +33,18 @@ VaultTreemapView (Obsidian ItemView — the only obsidian import in view/)
 ```
 
 Folder targeting: the `file-menu` handler (`main.ts`) opens the view with
-`{ folderPath }` in its view state (persisted via `getState`). It seeds
-`App`'s nav state; the App is keyed by folder path so re-targeting remounts
-fresh.
+`{ folderPath }` (the OPEN target) in its view state. View state
+(`viewModel/HeatmapViewState.ts`, per leaf, saved in workspace.json via
+`getState`) also holds `currentFolderPath` — where the user is drilled in
+now. `App` reports every nav change (`onFolderPathChange`, the raw path
+intent); the host stores it and calls `workspace.requestSaveLayout()`. On
+`setState` (layout restore after a reload, or a new open) App starts at
+`currentFolderPath`, else `folderPath` (state saved by older versions has no
+`currentFolderPath`). The vault root is saved as `currentFolderPath: ''`, not
+undefined: JSON drops undefined keys, so a folder-targeted view backed out to
+the root would come back at its open target. App is keyed by that START
+folder: a different start remounts it, the same start keeps the live App and
+its navigation. "Back" after a restore walks up to the parent as usual.
 
 Drill-down nav is PATH-based: `App` stores only `folderSegments` (vault-
 relative folder path) and derives the ancestor trail / current root from the
@@ -44,7 +53,9 @@ renders pruned/filtered COPIES — storing clicked nodes would pin navigation
 to a stale copy (filter removals could never restore files; vault refreshes
 would keep showing old subtrees). Folder clicks append the clicked node's
 root-relative segments; "back" drops the last segment (one level at a time);
-an unresolvable path falls back to the vault root.
+an unresolvable path (folder deleted/renamed, or not in the tree yet) renders
+its nearest existing ancestor (vault root at worst) — `findNearestFolderTrail`.
+The raw path is kept, so the folder shows again once it is back in the tree.
 
 Folder-note following (setting `heatmapFollowsFolderNotes`, default ON, read
 live): on workspace `file-open` of a FOLDER NOTE (`viewModel/FolderNoteRule.ts`:

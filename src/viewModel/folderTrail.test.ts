@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findFolderTrail } from './folderTrail';
+import { findFolderTrail, findNearestFolderTrail } from './folderTrail';
 import type { VaultNode } from '../core/data/VaultNode';
 
 describe('findFolderTrail', () => {
@@ -38,5 +38,35 @@ describe('findFolderTrail', () => {
     const trail = findFolderTrail(root, 'Projects/Alpha/note.md');
     // THEN
     expect(trail).toBeNull();
+  });
+});
+
+describe('findNearestFolderTrail', () => {
+  // GIVEN a vault tree: root / Projects / Alpha / note.md
+  const alpha: VaultNode = {
+    name: 'Alpha',
+    children: [{ name: 'note.md', path: 'Projects/Alpha/note.md', type: 'md', size: 10 }],
+  };
+  const projects: VaultNode = { name: 'Projects', children: [alpha] };
+  const root: VaultNode = { name: 'vault', children: [projects] };
+
+  it('should return the full ancestor chain when the folder exists', () => {
+    expect(findNearestFolderTrail(root, ['Projects', 'Alpha'])).toEqual([projects, alpha]);
+  });
+
+  it('should fall back to the nearest existing ancestor when the folder is missing', () => {
+    expect(findNearestFolderTrail(root, ['Projects', 'Alpha', 'Gone', 'Deeper'])).toEqual([projects, alpha]);
+  });
+
+  it('should fall back to the vault root when the top-level folder is missing', () => {
+    expect(findNearestFolderTrail(root, ['Gone', 'Alpha'])).toEqual([]);
+  });
+
+  it('should resolve to the vault root when there are no segments', () => {
+    expect(findNearestFolderTrail(root, [])).toEqual([]);
+  });
+
+  it('should stop at the ancestor when the path continues into a file', () => {
+    expect(findNearestFolderTrail(root, ['Projects', 'Alpha', 'note.md'])).toEqual([projects, alpha]);
   });
 });

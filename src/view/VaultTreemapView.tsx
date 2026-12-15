@@ -7,6 +7,7 @@ import { ObsidianFileOpener } from '../viewModel/FileOpener';
 import { FolderNoteRule } from '../viewModel/FolderNoteRule';
 import { NoteTags } from '../core/util/tag/NoteTags';
 import { AttentionTagRule } from '../viewModel/AttentionTagRule';
+import { HeatmapViewStateCodec } from '../viewModel/HeatmapViewState';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -51,9 +52,24 @@ export class VaultTreemapView extends ItemView {
   /**
    * Vault folder the heatmap starts drilled into (from the file-tree context
    * menu), or undefined for the full vault. Persisted via getState so the
-   * view survives workspace layout save/restore.
+   * view survives workspace layout save/restore. See HeatmapViewState.
    */
   private folderPath: string | undefined;
+  /**
+   * Folder the user is CURRENTLY drilled into (undefined = vault root), kept
+   * in sync by App's onFolderPathChange and persisted via getState, so a
+   * reload restores the drill position. See HeatmapViewState.
+   */
+  private currentFolderPath: string | undefined;
+  /**
+   * Folder the App starts at, set ONLY by setState (restored drill, else the
+   * open target). Also the App's React key: a different start remounts App;
+   * the same one (e.g. a fresh vault-level open, whose setState lands after
+   * onOpen mounted App) keeps the live App and any navigation in flight.
+   * Kept apart from {@link currentFolderPath} because a stale App can still
+   * report its old position after setState changed the start.
+   */
+  private startFolderPath: string | undefined;
   /**
    * Whether the React app is CURRENTLY rendering the whole-vault root
    * (updated via {@link handleAtVaultRootChange} from App's onAtVaultRootChange).
@@ -90,6 +106,13 @@ export class VaultTreemapView extends ItemView {
 
   private readonly handleAtVaultRootChange = (atRoot: boolean): void => {
     this.atVaultRoot = atRoot;
+  };
+
+  private readonly handleFolderPathChange = (folderPath: string | undefined): void => {
+    if (folderPath === this.currentFolderPath) return;
+    this.currentFolderPath = folderPath;
+    // Debounced by Obsidian; getState is read at save time.
+    this.app.workspace.requestSaveLayout();
   };
 
   private readonly registerFollowFolder = (followFolder: (folderPath: string) => void): void => {
@@ -155,11 +178,20 @@ export class VaultTreemapView extends ItemView {
   // ── View state (folder targeting) ─────────────────────────────────────
 
   override async setState(state: unknown, result: ViewStateResult): Promise<void> {
-    const folderPath =
-      state && typeof state === 'object' && 'folderPath' in state
-        ? state.folderPath
-        : undefined;
-    this.folderPath = typeof folderPath === 'string' ? folderPath : undefined;
+    const viewState = HeatmapViewStateCodec.parse(state);
+    this.folderPath = viewState.folderPath;
+    // The restored drill; the open target when the state has none (fresh open,
+    // or state saved before the field existed) — see HeatmapViewStateCodec.
+    const startFolderPath = viewState.currentFolderPath;
+    // Only a NEW start remounts App (React key) — reset the reported position
+    // then, ahead of the new App's mount report (closes the window where the
+    // dedupe guard would see a stale "at root"). The same start keeps the live
+    // App, whose already-reported position must not be clobbered.
+    if (startFolderPath !== this.startFolderPath) {
+      this.startFolderPath = startFolderPath;
+      this.currentFolderPath = startFolderPath;
+      this.atVaultRoot = startFolderPath === undefined;
+    }
     await super.setState(state, result);
     // Re-render if already mounted (setState can arrive after onOpen, e.g.
     // when an existing leaf is re-targeted at a different folder).
@@ -169,7 +201,10 @@ export class VaultTreemapView extends ItemView {
   }
 
   override getState(): Record<string, unknown> {
-    return { folderPath: this.folderPath };
+    return HeatmapViewStateCodec.serialize({
+      folderPath: this.folderPath,
+      currentFolderPath: this.currentFolderPath,
+    });
   }
 
   // ── Private helpers ───────────────────────────────────────────────────
@@ -218,16 +253,17 @@ export class VaultTreemapView extends ItemView {
     const hasGitRepo = await this.pluginFactory.gitMtimeRestoreAction.hasGitRepo();
 
     this.root?.render(
-      // key: remount App (fresh nav state) when the target folder changes;
-      // plain refreshes keep the key stable, preserving user navigation.
+      // key: remount App (fresh nav state) when setState changes the start
+      // folder; plain refreshes keep the key stable, preserving user navigation.
       <TreemapApp
-        key={this.folderPath ?? ''}
+        key={this.startFolderPath ?? ''}
         data={data}
         fileOpener={fileOpener}
-        initialFolderPath={this.folderPath}
+        initialFolderPath={this.startFolderPath}
         configStore={this.pluginFactory.heatmapConfigStore}
         contentTermMatcher={this.pluginFactory.contentTermMatcher}
         onAtVaultRootChange={this.handleAtVaultRootChange}
+        onFolderPathChange={this.handleFolderPathChange}
         onRestoreModifiedTimesFromGit={hasGitRepo ? this.handleRestoreFromGit : undefined}
         registerFollowFolder={this.registerFollowFolder}
         attentionTagRule={new AttentionTagRule(this.pluginFactory.configProvider.getAttentionTags())}
