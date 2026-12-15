@@ -67,6 +67,8 @@ export class VisitHistorySettingTab extends PluginSettingTab {
 
   private readonly refreshOpenHeatmapsSoon = debounce(
     () => this.visitHistoryPlugin.refreshOpenHeatmaps(), HEATMAP_REFRESH_DEBOUNCE_MS, true);
+  /** Raw attention-tags text as last typed (see attentionTagsDisplayText). */
+  private lastTypedAttentionTagsText: string | undefined;
 
   constructor(
     app: App,
@@ -163,7 +165,7 @@ export class VisitHistorySettingTab extends PluginSettingTab {
    */
   getControlValue(key: string): unknown {
     if (key === ATTENTION_TAGS_KEY) {
-      return AttentionTagRule.format(this.visitHistoryPlugin.settings.attentionTags);
+      return this.attentionTagsDisplayText();
     }
     // Boundary: Obsidian's declarative contract is generic (string key) over our typed settings.
     return (this.visitHistoryPlugin.settings as unknown as Record<string, unknown>)[key];
@@ -189,9 +191,25 @@ export class VisitHistorySettingTab extends PluginSettingTab {
 
   /** Text field → canonical tag list → persisted; open heatmaps re-render (debounced). */
   private async saveAttentionTagsText(text: string): Promise<void> {
+    this.lastTypedAttentionTagsText = text;
     this.visitHistoryPlugin.settings.attentionTags = AttentionTagRule.parse(text);
     await this.visitHistoryPlugin.saveSettings();
     this.refreshOpenHeatmapsSoon();
+  }
+
+  /**
+   * The text the user last typed when it still means the stored list, else
+   * the canonical form. WHY: if Obsidian re-reads the control after each
+   * keystroke save, returning the canonical form would eat a trailing ","
+   * mid-typing and block entering a second tag.
+   */
+  private attentionTagsDisplayText(): string {
+    const stored = this.visitHistoryPlugin.settings.attentionTags;
+    const typed = this.lastTypedAttentionTagsText;
+    if (typed !== undefined && AttentionTagRule.format(AttentionTagRule.parse(typed)) === AttentionTagRule.format(stored)) {
+      return typed;
+    }
+    return AttentionTagRule.format(stored);
   }
 
   /** Imperative fallback for Obsidian < 1.13 (not called on 1.13+). */

@@ -97,10 +97,16 @@ export class SettingsSanitizer {
       : DEFAULT_IDLE_TIMEOUT_SECONDS;
   }
 
-  /** A non-array falls back to the defaults; non-string entries are dropped; an empty list is kept (marker off). */
+  /**
+   * A non-array falls back to the defaults; non-string entries are dropped; an
+   * empty list is kept (marker off). Entries are split like the settings text
+   * field (a hand-edited "decision action" is two tags — a tag never holds a
+   * space), so a stored list always round-trips through that field unchanged.
+   */
   private static sanitizeAttentionTags(value: unknown): string[] {
     if (!Array.isArray(value)) return [...DEFAULT_ATTENTION_TAGS];
-    return AttentionTagRule.normalize(value.filter((tag): tag is string => typeof tag === 'string'));
+    const entries = value.filter((tag): tag is string => typeof tag === 'string');
+    return AttentionTagRule.parse(AttentionTagRule.format(entries));
   }
 
   private static sanitizeMinFocusSecondsToRecord(value: unknown): number {

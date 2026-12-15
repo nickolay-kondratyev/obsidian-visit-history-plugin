@@ -27,7 +27,7 @@ export interface ConfigProvider {
 
   /**
    * Note tags that put the attention marker on a heatmap file tile (canonical,
-   * `#`-prefixed). Read per heatmap render; a settings change refreshes open heatmaps.
+   * `#`-prefixed). Read per heatmap refresh; a settings change refreshes open heatmaps.
    */
   getAttentionTags(): readonly string[];
 }

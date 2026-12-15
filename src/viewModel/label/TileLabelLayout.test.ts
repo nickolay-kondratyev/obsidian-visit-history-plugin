@@ -268,6 +268,13 @@ describe('TileLabelLayout', () => {
         expect(titleTexts(labels)).not.toEqual([NAME_84PX]);
       });
 
+      it('should show no title when the width left beside the marker is below the title minimum', () => {
+        // 50 − 18 marker box = 32 px left, not > 35 → no "X…" sliver.
+        const labels = layout.leafLabels({ width: 50, height: 60 }, ZOOM_1, NAME_84PX, undefined, [], WITH_MARKER);
+
+        expect(labels.title).toEqual([]);
+      });
+
       it('should never place a marker on a collapsed folder tile', () => {
         const labels = layout.collapsedFolderLabels({ width: 100, height: 60 }, ZOOM_1, 'dir', '12');
 

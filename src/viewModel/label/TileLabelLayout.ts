@@ -169,8 +169,10 @@ export class TileLabelLayout {
     // its own bottom band [height − pad − lh, height − pad] free.
     const titleBottom = corner ? height - LABEL_PAD_PX - this.lineHeightPx : height;
     const lineCount = Math.min(maxTitleLines, Math.floor((titleBottom - LABEL_PAD_PX) / this.lineHeightPx));
-    const textWidth = width - 2 * LABEL_PAD_PX - (marker ? MARKER_BOX_PX : 0);
-    const lines = width > this.titleMinWidthPx
+    // The marker's box is not title space: the min-width guard applies to what is left.
+    const titleAreaWidth = width - (marker ? MARKER_BOX_PX : 0);
+    const textWidth = titleAreaWidth - 2 * LABEL_PAD_PX;
+    const lines = titleAreaWidth > this.titleMinWidthPx
       ? this.tileFitter.fitLines(title, textWidth, lineCount)
       : [];
     return {

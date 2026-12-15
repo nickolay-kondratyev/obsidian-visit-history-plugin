@@ -224,8 +224,9 @@ export default class VisitHistoryPlugin extends Plugin {
 
   /**
    * Re-reads every open heatmap (all windows) — after changes the views
-   * don't listen for: restored modified times (no create/delete/rename) and
-   * newly recorded visit sessions (VH files are invisible to the Vault API).
+   * don't listen for: restored modified times (no create/delete/rename),
+   * newly recorded visit sessions (VH files are invisible to the Vault API)
+   * and edited attention tags (settings tab).
    */
   refreshOpenHeatmaps(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TREEMAP)) {

@@ -277,6 +277,25 @@ describe('VisitHistorySettingTab', () => {
       expect(plugin.settings.attentionTags).toEqual(['#todo', '#Review']);
     });
 
+    it('should read back the typed text while it still means the stored list', async () => {
+      // GIVEN the user typed a trailing separator (mid-typing a second tag)
+      const { tab } = buildTabWithSpyPlugin();
+      await tab.setControlValue('attentionTags', '#decision, ');
+      // WHEN Obsidian re-reads the control value
+      // THEN the typed text comes back unchanged (the separator is not eaten)
+      expect(tab.getControlValue('attentionTags')).toBe('#decision, ');
+    });
+
+    it('should read the canonical text when the stored list changed elsewhere', async () => {
+      // GIVEN typed text, then the stored list replaced outside the field
+      const { tab, plugin } = buildTabWithSpyPlugin();
+      await tab.setControlValue('attentionTags', 'todo,');
+      plugin.settings.attentionTags = ['#action'];
+      // WHEN Obsidian re-reads the control value
+      // THEN it reflects the stored list
+      expect(tab.getControlValue('attentionTags')).toBe('#action');
+    });
+
     it('should re-render open heatmaps after a change', async () => {
       // GIVEN a tab over a plugin with recordable refresh (debounce is synchronous in tests)
       const { tab, plugin } = buildTabWithSpyPlugin();

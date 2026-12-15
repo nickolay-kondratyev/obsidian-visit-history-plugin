@@ -239,6 +239,14 @@ describe('SettingsSanitizer', () => {
       expect(settings.attentionTags).toEqual([]);
     });
 
+    it('should split a persisted entry holding several tags, like the settings text field', () => {
+      // GIVEN a hand-edited entry with two space-separated tags
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ attentionTags: ['decision action'] });
+      // THEN each tag stands alone
+      expect(settings.attentionTags).toEqual(['#decision', '#action']);
+    });
+
     it('should normalize persisted attention tags and drop non-strings', () => {
       // GIVEN hand-edited tags: missing '#', padding, ci-duplicate, a number
       // WHEN sanitizing
