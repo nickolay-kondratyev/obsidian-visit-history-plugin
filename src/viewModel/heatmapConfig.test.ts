@@ -18,8 +18,8 @@ describe('HeatmapConfigSanitizer', () => {
         colorMode: 'type',
         gradKey: 'ember',
         field: 'lastVisitedAt',
-        hotDays: { value: 14, min: 1, max: 100 },
-        coldDays: { value: 90, min: 2, max: 400 },
+        hotHours: { value: 14, min: 1, max: 100 },
+        coldHours: { value: 90, min: 2, max: 400 },
         sizeBy: 'visitTime',
         sizing: {
           contentSize: {
@@ -71,10 +71,10 @@ describe('HeatmapConfigSanitizer', () => {
       // GIVEN inverted slider bounds (value equals the default so the assertion
       // isolates the BOUNDS fallback, not a value change)
       const config = HeatmapConfigSanitizer.sanitize({
-        hotDays: { value: DEFAULT_HEATMAP_CONFIG.hotDays.value, min: 100, max: 10 },
+        hotHours: { value: DEFAULT_HEATMAP_CONFIG.hotHours.value, min: 100, max: 10 },
       });
       // THEN the default bounds apply
-      expect(config.hotDays).toEqual(DEFAULT_HEATMAP_CONFIG.hotDays);
+      expect(config.hotHours).toEqual(DEFAULT_HEATMAP_CONFIG.hotHours);
     });
 
     it('should fall back to the default min when below the hard floor', () => {
@@ -91,29 +91,55 @@ describe('HeatmapConfigSanitizer', () => {
       // GIVEN a value above max (max kept below the cold default so the
       // hot < cold cross-invariant does not reset both thresholds)
       const config = HeatmapConfigSanitizer.sanitize({
-        hotDays: { value: 500, min: 1, max: 15 },
+        hotHours: { value: 500, min: 1, max: 15 },
       });
       // THEN it is clamped to max instead of discarded
-      expect(config.hotDays.value).toBe(15);
+      expect(config.hotHours.value).toBe(15);
     });
 
     it('should fall back to the default value for a non-numeric slider value', () => {
       const config = HeatmapConfigSanitizer.sanitize({
-        coldDays: { value: 'abc', min: 2, max: 730 },
+        coldHours: { value: 'abc', min: 2, max: 730 },
       });
-      expect(config.coldDays.value).toBe(DEFAULT_HEATMAP_CONFIG.coldDays.value);
+      expect(config.coldHours.value).toBe(DEFAULT_HEATMAP_CONFIG.coldHours.value);
     });
 
-    it('should reset BOTH day thresholds when hot >= cold (gradient range collapses)', () => {
+    it('should convert a legacy day-based hot threshold to hours', () => {
+      // GIVEN a pre-hours config with hotDays (value 2 days, bounds 1..10 days)
+      const config = HeatmapConfigSanitizer.sanitize({
+        hotDays: { value: 2, min: 1, max: 10 },
+      });
+      // THEN it is read as hours (x24)
+      expect(config.hotHours).toEqual({ value: 48, min: 24, max: 240 });
+    });
+
+    it('should convert a legacy day-based cold threshold to hours', () => {
+      // GIVEN a pre-hours config with coldDays (value 30 days, bounds 7..90 days)
+      const config = HeatmapConfigSanitizer.sanitize({
+        coldDays: { value: 30, min: 7, max: 90 },
+      });
+      // THEN it is read as hours (x24)
+      expect(config.coldHours).toEqual({ value: 720, min: 168, max: 2160 });
+    });
+
+    it('should prefer hotHours over a legacy hotDays when both are persisted', () => {
+      const config = HeatmapConfigSanitizer.sanitize({
+        hotHours: { value: 5, min: 1, max: 100 },
+        hotDays: { value: 2, min: 1, max: 10 },
+      });
+      expect(config.hotHours.value).toBe(5);
+    });
+
+    it('should reset BOTH hour thresholds when hot >= cold (gradient range collapses)', () => {
       // GIVEN hot at 200 and cold at 100
       const config = HeatmapConfigSanitizer.sanitize({
-        hotDays: { value: 200, min: 1, max: 365 },
-        coldDays: { value: 100, min: 2, max: 730 },
+        hotHours: { value: 200, min: 1, max: 365 },
+        coldHours: { value: 100, min: 2, max: 730 },
       });
       // THEN both are reset to defaults
-      expect({ hot: config.hotDays, cold: config.coldDays }).toEqual({
-        hot: DEFAULT_HEATMAP_CONFIG.hotDays,
-        cold: DEFAULT_HEATMAP_CONFIG.coldDays,
+      expect({ hot: config.hotHours, cold: config.coldHours }).toEqual({
+        hot: DEFAULT_HEATMAP_CONFIG.hotHours,
+        cold: DEFAULT_HEATMAP_CONFIG.coldHours,
       });
     });
 

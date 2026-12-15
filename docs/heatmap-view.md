@@ -249,7 +249,7 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 
 ## Heatmap coloring
 
-- `heatColor(ts)`: newer than `hotDays` → hot color; older than `coldDays` →
+- `heatColor(ts)`: newer than `hotHours` → hot color; older than `coldHours` →
   cold color; in between → RGB interpolation; `null` timestamp → `nil` color
   at reduced opacity ("no data").
 - **Clustered-timestamps banner**: sync tools stamp every downloaded file

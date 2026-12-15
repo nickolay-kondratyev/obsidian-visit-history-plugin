@@ -5,18 +5,18 @@ import { GRADIENTS, TYPE_C } from '../view/constants';
 import type { VaultNode } from '../core/data/VaultNode';
 import { DEFAULT_HEATMAP_CONFIG } from './heatmapConfig';
 
-const MS_PER_DAY = 86400000;
+const MS_PER_HOUR = 3_600_000;
 const NOW_MS = Date.UTC(2026, 9, 22, 12, 0, 0);
-const HOT_DAYS = 10;
-const COLD_DAYS = 30;
-/** Exactly halfway between HOT_DAYS and COLD_DAYS → interpolation t = 0.5. */
-const MIDPOINT_DAYS = 20;
+const HOT_HOURS = 10;
+const COLD_HOURS = 30;
+/** Exactly halfway between HOT_HOURS and COLD_HOURS → interpolation t = 0.5. */
+const MIDPOINT_HOURS = 20;
 /** nature hot #1db954 and cold #1a3a7a averaged per channel (rounded): (28, 122, 103). */
 const NATURE_MIDPOINT_HEX = '#1c7a67';
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/;
 
-function daysAgo(days: number): number {
-  return NOW_MS - days * MS_PER_DAY;
+function hoursAgo(hours: number): number {
+  return NOW_MS - hours * MS_PER_HOUR;
 }
 
 function leaf(overrides: Partial<VaultNode> = {}): VaultNode {
@@ -25,8 +25,8 @@ function leaf(overrides: Partial<VaultNode> = {}): VaultNode {
     path: 'a.md',
     type: 'md',
     size: 1,
-    createdAt: daysAgo(500),
-    lastModifiedAt: daysAgo(1),
+    createdAt: hoursAgo(500),
+    lastModifiedAt: hoursAgo(1),
     lastVisitedAt: null,
     totalFocusMs: 0,
     ...overrides,
@@ -37,8 +37,8 @@ const HEATMAP: LeafColorSettings = {
   colorMode: 'heatmap',
   gradKey: 'nature',
   field: 'lastModifiedAt',
-  hotDays: HOT_DAYS,
-  coldDays: COLD_DAYS,
+  hotHours: HOT_HOURS,
+  coldHours: COLD_HOURS,
 };
 const TYPE: LeafColorSettings = { ...HEATMAP, colorMode: 'type' };
 
@@ -62,8 +62,8 @@ describe('LeafColorRule', () => {
       });
 
       it('should color by the last visit WHEN the field is lastVisitedAt', () => {
-        // GIVEN a leaf visited yesterday
-        const visited = leaf({ lastVisitedAt: daysAgo(1) });
+        // GIVEN a leaf visited an hour ago
+        const visited = leaf({ lastVisitedAt: hoursAgo(1) });
         // WHEN coloring by visit time
         const color = LeafColorRule.baseColor(visited, { ...HEATMAP, field: 'lastVisitedAt' }, NOW_MS);
         // THEN it is hot
@@ -131,26 +131,26 @@ describe('LeafColorRule', () => {
   });
 
   describe('heatColor', () => {
-    it('should return the hot color AT exactly hotDays', () => {
-      // GIVEN a stamp exactly hotDays old
+    it('should return the hot color AT exactly hotHours', () => {
+      // GIVEN a stamp exactly hotHours old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(HOT_DAYS), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(HOT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is still hot (inclusive boundary)
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
 
-    it('should return the cold color AT exactly coldDays', () => {
-      // GIVEN a stamp exactly coldDays old
+    it('should return the cold color AT exactly coldHours', () => {
+      // GIVEN a stamp exactly coldHours old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(COLD_DAYS), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(COLD_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is cold (inclusive boundary)
       expect(fill).toBe(GRADIENTS.nature.cold);
     });
 
     it('should return the hot color for a future stamp (clock skew)', () => {
-      // GIVEN a stamp one day in the future
+      // GIVEN a stamp one hour in the future
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(-1), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(-1), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is hot
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
@@ -158,7 +158,7 @@ describe('LeafColorRule', () => {
     it('should interpolate linearly between hot and cold AT the midpoint', () => {
       // GIVEN a stamp halfway between the thresholds
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(MIDPOINT_DAYS), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is the per-channel average of hot and cold
       expect(d3Color(fill)?.formatHex()).toBe(NATURE_MIDPOINT_HEX);
     });
@@ -166,23 +166,23 @@ describe('LeafColorRule', () => {
     it('should return the interpolated color as #rrggbb', () => {
       // GIVEN a stamp between the thresholds
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(MIDPOINT_DAYS), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(MIDPOINT_HOURS), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is a 6-digit hex color
       expect(fill).toMatch(HEX_COLOR_RE);
     });
 
-    it('should return the hot color WHEN the stamp is within hotDays', () => {
-      // GIVEN a stamp one day old
+    it('should return the hot color WHEN the stamp is within hotHours', () => {
+      // GIVEN a stamp one hour old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(1), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(1), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is hot
       expect(fill).toBe(GRADIENTS.nature.hot);
     });
 
-    it('should return the cold color WHEN the stamp is beyond coldDays', () => {
-      // GIVEN a stamp 500 days old
+    it('should return the cold color WHEN the stamp is beyond coldHours', () => {
+      // GIVEN a stamp 500 hours old
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(daysAgo(500), 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(hoursAgo(500), 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is cold
       expect(fill).toBe(GRADIENTS.nature.cold);
     });
@@ -190,7 +190,7 @@ describe('LeafColorRule', () => {
     it('should return the nil color for a null stamp', () => {
       // GIVEN a null stamp (never visited)
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(null, 'nature', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(null, 'nature', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is the nil color
       expect(fill).toBe(GRADIENTS.nature.nil);
     });
@@ -198,14 +198,14 @@ describe('LeafColorRule', () => {
     it('should return the nil color for an undefined stamp', () => {
       // GIVEN no stamp at all
       // WHEN coloring
-      const fill = LeafColorRule.heatColor(undefined, 'mono', HOT_DAYS, COLD_DAYS, NOW_MS);
+      const fill = LeafColorRule.heatColor(undefined, 'mono', HOT_HOURS, COLD_HOURS, NOW_MS);
       // THEN it is the nil color
       expect(fill).toBe(GRADIENTS.mono.nil);
     });
   });
 
   describe('settingsOf', () => {
-    it('should take the day thresholds from the slider values', () => {
+    it('should take the hour thresholds from the slider values', () => {
       // GIVEN a heatmap config
       // WHEN extracting its color settings
       const settings = LeafColorRule.settingsOf(DEFAULT_HEATMAP_CONFIG);
@@ -214,8 +214,8 @@ describe('LeafColorRule', () => {
         colorMode: DEFAULT_HEATMAP_CONFIG.colorMode,
         gradKey: DEFAULT_HEATMAP_CONFIG.gradKey,
         field: DEFAULT_HEATMAP_CONFIG.field,
-        hotDays: DEFAULT_HEATMAP_CONFIG.hotDays.value,
-        coldDays: DEFAULT_HEATMAP_CONFIG.coldDays.value,
+        hotHours: DEFAULT_HEATMAP_CONFIG.hotHours.value,
+        coldHours: DEFAULT_HEATMAP_CONFIG.coldHours.value,
       });
     });
   });

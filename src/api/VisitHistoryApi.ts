@@ -23,7 +23,7 @@ export const VISIT_HISTORY_API_READY_EVENT = 'visit-history:api-ready';
 export interface VisitHistoryApi {
   /**
    * The file's color using the CURRENT heatmap color settings (color mode,
-   * timestamp field, gradient, hot/cold days) — exactly what the heatmap
+   * timestamp field, gradient, hot/cold hours) — exactly what the heatmap
    * draws for the file's tile (un-hovered). Settings are read at call time.
    * @returns undefined when `path` is not a tracked file (missing, untracked
    *          extension, legacy visit-history dir, …).

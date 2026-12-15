@@ -26,10 +26,10 @@ export function leafFill(
   colorMode: ColorMode,
   gradKey: GradientKey,
   field: HeatField,
-  hotDays: number,
-  coldDays: number,
+  hotHours: number,
+  coldHours: number,
 ): string {
-  const base = LeafColorRule.baseColor(d.data, { colorMode, gradKey, field, hotDays, coldDays }, Date.now());
+  const base = LeafColorRule.baseColor(d.data, { colorMode, gradKey, field, hotHours, coldHours }, Date.now());
   if (!hovered) return base.fill;
   if (colorMode === 'heatmap') {
     return base.hasData ? d3Color(base.fill)!.brighter(HOVER_BRIGHTEN).formatHex() : base.fill;

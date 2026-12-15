@@ -10,7 +10,7 @@ describe('PluginHeatmapConfigStore', () => {
   function makeConfig(hotValue: number): HeatmapConfig {
     return {
       ...DEFAULT_HEATMAP_CONFIG,
-      hotDays: { ...DEFAULT_HEATMAP_CONFIG.hotDays, value: hotValue },
+      hotHours: { ...DEFAULT_HEATMAP_CONFIG.hotHours, value: hotValue },
     };
   }
 
@@ -60,7 +60,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the debounce window elapses
       vi.runAllTimers();
       // THEN the settings hold the new config and were saved once
-      expect(host.settings.heatmap.hotDays.value).toBe(30);
+      expect(host.settings.heatmap.hotHours.value).toBe(30);
       expect(saveSettings).toHaveBeenCalledTimes(1);
     });
 
@@ -73,7 +73,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the debounce window elapses
       vi.runAllTimers();
       // THEN only the last config was written, once
-      expect(host.settings.heatmap.hotDays.value).toBe(30);
+      expect(host.settings.heatmap.hotHours.value).toBe(30);
       expect(saveSettings).toHaveBeenCalledTimes(1);
     });
   });
@@ -86,7 +86,7 @@ describe('PluginHeatmapConfigStore', () => {
       // WHEN the plugin unloads
       unloadCallbacks.forEach(cb => cb());
       // THEN the pending config was persisted
-      expect(host.settings.heatmap.hotDays.value).toBe(42);
+      expect(host.settings.heatmap.hotHours.value).toBe(42);
     });
 
     it('should not write on unload when nothing is pending', () => {
@@ -104,7 +104,7 @@ describe('PluginHeatmapConfigStore', () => {
       // GIVEN a store whose callback captures the settings at call time
       let seenHotDays: number | undefined;
       const store = new PluginHeatmapConfigStore(host, () => {
-        seenHotDays = host.settings.heatmap.hotDays.value;
+        seenHotDays = host.settings.heatmap.hotHours.value;
       });
       store.save(makeConfig(30));
       // WHEN the debounce window elapses

@@ -113,7 +113,7 @@ export interface VisitStatsV1 {
   legacy history folders) → `undefined`.
 - **Colors mirror the heatmap settings** the user picked: color mode (by
   **type**, or by **time**), the time field (**visited** / **modified** /
-  **created**), gradient, and hot/cold days. If the heatmap colors by modified
+  **created**), gradient, and hot/cold hours. If the heatmap colors by modified
   time, so does the API. Settings are read on every call.
 - **Visits count once the session closes** — the user navigates away, switches
   windows, opens Settings, or goes idle. An open session is not counted yet.

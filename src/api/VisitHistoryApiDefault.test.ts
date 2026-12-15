@@ -20,7 +20,7 @@ const CANVAS_PATH = 'board.canvas';
 const DOC_ID = 'docid_aaaaaaaaaaaaaaaaaaaaaaaa_e';
 const SESSION_START_ISO = '2026-07-09T22:02:15.745Z';
 const SESSION_DURATION_MS = 5600;
-/** Heatmap-mode config: hot ≤ 3 days, cold ≥ 21 days (the defaults' slider values). */
+/** Heatmap-mode config: hot ≤ 72 hours, cold ≥ 504 hours (the defaults' slider values). */
 const HEATMAP_BY_MODIFIED: HeatmapConfig = { ...DEFAULT_HEATMAP_CONFIG, colorMode: 'heatmap', gradKey: 'nature', field: 'lastModifiedAt' };
 
 function daysAgo(days: number): number {

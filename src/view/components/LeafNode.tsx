@@ -14,8 +14,8 @@ interface LeafNodeProps {
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
-  hotDays: number;
-  coldDays: number;
+  hotHours: number;
+  coldHours: number;
   /** Pointer (not mouse) events: touch taps must not trigger the hover path via compat mouse events. */
   onPointerMove: (e: PointerEvent) => void;
   onPointerLeave: () => void;
@@ -44,8 +44,8 @@ export function LeafNode({
   colorMode,
   gradKey,
   field,
-  hotDays,
-  coldDays,
+  hotHours,
+  coldHours,
   onPointerMove,
   onPointerLeave,
   zoomScale,
@@ -54,7 +54,7 @@ export function LeafNode({
 }: LeafNodeProps) {
   const lw = Math.max(0, d.x1 - d.x0);
   const lh = Math.max(0, d.y1 - d.y0);
-  const fill = leafFill(d, hovered, colorMode, gradKey, field, hotDays, coldDays);
+  const fill = leafFill(d, hovered, colorMode, gradKey, field, hotHours, coldHours);
   const opacity = hovered ? 1 : leafOpacity(d, colorMode, field);
   // Follows the active heat field even in type color mode — the field setting
   // stays meaningful there; the tooltip still shows all three stamps.

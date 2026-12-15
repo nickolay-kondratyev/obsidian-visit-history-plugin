@@ -12,8 +12,8 @@ interface CollapsedFolderNodeProps {
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
-  hotDays: number;
-  coldDays: number;
+  hotHours: number;
+  coldHours: number;
   /** Current zoom scale — labels fit the tile's ON-SCREEN size. */
   zoomScale: number;
   /** `undefined` until the label fonts are measured (first layout pass). */
@@ -33,8 +33,8 @@ export function CollapsedFolderNode({
   colorMode,
   gradKey,
   field,
-  hotDays,
-  coldDays,
+  hotHours,
+  coldHours,
   zoomScale,
   labelLayout,
   onClick,
@@ -42,7 +42,7 @@ export function CollapsedFolderNode({
   const { node: d, fileCount, representative } = folder;
   const w = Math.max(0, d.x1 - d.x0);
   const h = Math.max(0, d.y1 - d.y0);
-  const fill = leafFill(representative, false, colorMode, gradKey, field, hotDays, coldDays);
+  const fill = leafFill(representative, false, colorMode, gradKey, field, hotHours, coldHours);
   const opacity = leafOpacity(representative, colorMode, field);
   const countLabel = fmtFileCount(fileCount);
   const title = d.data.name.toUpperCase();

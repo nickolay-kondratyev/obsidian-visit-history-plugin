@@ -26,27 +26,27 @@ function daysAgo(days: number): number {
 
 describe('view utils', () => {
   describe('leafFill', () => {
-    // GIVEN shared setup: a leaf modified yesterday (hot under 7/180 days), never visited
+    // GIVEN shared setup: a leaf modified yesterday (hot under 48/720 hours), never visited
     const leafNode = hierarchy<VaultNode>({
       name: 'a.md', path: 'a.md', type: 'md', size: 1,
       createdAt: daysAgo(500), lastModifiedAt: daysAgo(1), lastVisitedAt: null, totalFocusMs: 0,
     });
 
     it('should return the hot color WHEN not hovered and coloring by modified time', () => {
-      expect(leafFill(leafNode, false, 'heatmap', 'nature', 'lastModifiedAt', 7, 180)).toBe(GRADIENTS.nature.hot);
+      expect(leafFill(leafNode, false, 'heatmap', 'nature', 'lastModifiedAt', 48, 720)).toBe(GRADIENTS.nature.hot);
     });
 
     it('should brighten the heat color WHEN hovered and the field has a timestamp', () => {
-      const hovered = leafFill(leafNode, true, 'heatmap', 'nature', 'lastModifiedAt', 7, 180);
+      const hovered = leafFill(leafNode, true, 'heatmap', 'nature', 'lastModifiedAt', 48, 720);
       expect(hovered).toBe(d3Color(GRADIENTS.nature.hot)!.brighter(HOVER_BRIGHTEN).formatHex());
     });
 
     it('should keep the nil color WHEN hovered and the field has no timestamp', () => {
-      expect(leafFill(leafNode, true, 'heatmap', 'nature', 'lastVisitedAt', 7, 180)).toBe(GRADIENTS.nature.nil);
+      expect(leafFill(leafNode, true, 'heatmap', 'nature', 'lastVisitedAt', 48, 720)).toBe(GRADIENTS.nature.nil);
     });
 
     it('should return the type hover color WHEN hovered in type mode', () => {
-      expect(leafFill(leafNode, true, 'type', 'nature', 'lastModifiedAt', 7, 180)).toBe(TYPE_C.md!.hover);
+      expect(leafFill(leafNode, true, 'type', 'nature', 'lastModifiedAt', 48, 720)).toBe(TYPE_C.md!.hover);
     });
   });
 

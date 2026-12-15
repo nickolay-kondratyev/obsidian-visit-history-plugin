@@ -68,10 +68,10 @@ export interface HeatmapConfig {
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
-  /** Files newer than this many days get the full "hot" color. */
-  hotDays: BoundedValue;
-  /** Files older than this many days get the full "cold" color. */
-  coldDays: BoundedValue;
+  /** Files newer than this many hours get the full "hot" color. */
+  hotHours: BoundedValue;
+  /** Files older than this many hours get the full "cold" color. */
+  coldHours: BoundedValue;
   /** Active tile sizing mode. */
   sizeBy: SizeBy;
   /** Curve + scales per sizing mode; switching modes never touches the other's values. */
@@ -82,15 +82,16 @@ export interface HeatmapConfig {
 
 /** Absolute floor for a scale slider's min bound — 0 would zero cell areas. */
 export const SCALE_HARD_MIN = 0.01;
-/** Absolute floor for a day-threshold slider's min bound. */
-export const DAYS_HARD_MIN = 1;
+/** Absolute floor for an hour-threshold slider's min bound. */
+export const HOURS_HARD_MIN = 1;
 
 export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
   colorMode: 'heatmap',
   gradKey: 'nature',
   field: 'lastModifiedAt',
-  hotDays: { value: 3, min: 1, max: 15 },
-  coldDays: { value: 21, min: 7, max: 60 },
+  // Same thresholds as the former day-based defaults (3 d / 21 d).
+  hotHours: { value: 72, min: 1, max: 360 },
+  coldHours: { value: 504, min: 168, max: 1440 },
   sizeBy: 'contentSize',
   sizing: {
     contentSize: {
@@ -118,7 +119,9 @@ export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
 // ── Boundary validation ──────────────────────────────────────────────────────
 
 /** Keys of older persisted shapes that are still READ on upgrade (never written). */
-type LegacyHeatmapConfigKey = 'scales';
+type LegacyHeatmapConfigKey = 'scales' | 'hotDays' | 'coldDays';
+
+const HOURS_PER_DAY = 24;
 
 /**
  * Boundary validation for the persisted heatmap config: data.json is
@@ -134,19 +137,34 @@ export class HeatmapConfigSanitizer {
       colorMode: HeatmapConfigSanitizer.oneOf(r.colorMode, COLOR_MODES, d.colorMode),
       gradKey: HeatmapConfigSanitizer.oneOf(r.gradKey, GRADIENT_KEYS, d.gradKey),
       field: HeatmapConfigSanitizer.oneOf(r.field, HEAT_FIELDS, d.field),
-      hotDays: HeatmapConfigSanitizer.sanitizeBounded(r.hotDays, d.hotDays, DAYS_HARD_MIN),
-      coldDays: HeatmapConfigSanitizer.sanitizeBounded(r.coldDays, d.coldDays, DAYS_HARD_MIN),
+      hotHours: HeatmapConfigSanitizer.sanitizeBounded(
+        r.hotHours ?? HeatmapConfigSanitizer.legacyDaysToHours(r.hotDays), d.hotHours, HOURS_HARD_MIN),
+      coldHours: HeatmapConfigSanitizer.sanitizeBounded(
+        r.coldHours ?? HeatmapConfigSanitizer.legacyDaysToHours(r.coldDays), d.coldHours, HOURS_HARD_MIN),
       sizeBy: HeatmapConfigSanitizer.oneOf(r.sizeBy, SIZE_BY_MODES, d.sizeBy),
       sizing: HeatmapConfigSanitizer.sanitizeSizing(r.sizing, r.scales),
       filterTerms: HeatmapConfigSanitizer.sanitizeFilterTerms(r.filterTerms),
     };
     // Cross-invariant: hot must stay strictly below cold or the gradient
     // interpolation range collapses. Reset both rather than guessing intent.
-    if (config.hotDays.value >= config.coldDays.value) {
-      config.hotDays = { ...d.hotDays };
-      config.coldDays = { ...d.coldDays };
+    if (config.hotHours.value >= config.coldHours.value) {
+      config.hotHours = { ...d.hotHours };
+      config.coldHours = { ...d.coldHours };
     }
     return config;
+  }
+
+  /**
+   * LEGACY read (cleanup after 2027-June): the hot/cold thresholds were
+   * day-based (`hotDays`/`coldDays`). Converts a persisted day slider to
+   * hours so upgrading users keep their colors. Non-numeric fields pass
+   * through unchanged — sanitizeBounded then falls back per field.
+   */
+  private static legacyDaysToHours(raw: unknown): unknown {
+    if (!HeatmapConfigSanitizer.isObject(raw)) return undefined;
+    const toHours = (v: unknown): unknown =>
+      HeatmapConfigSanitizer.isFinite(v) ? v * HOURS_PER_DAY : v;
+    return { value: toHours(raw['value']), min: toHours(raw['min']), max: toHours(raw['max']) };
   }
 
   private static oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

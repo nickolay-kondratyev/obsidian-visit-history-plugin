@@ -4,7 +4,7 @@ import {
   GRADIENT_KEYS,
   type GradientKey,
 } from '../../constants';
-import { DAYS_HARD_MIN, type BoundedValue, type HeatmapConfig } from '../../../viewModel/heatmapConfig';
+import { HOURS_HARD_MIN, type BoundedValue, type HeatmapConfig } from '../../../viewModel/heatmapConfig';
 import { RadioGroup } from './RadioGroup';
 import { RangeSlider } from './RangeSlider';
 
@@ -27,13 +27,13 @@ export function HeatmapOptions({ config, onConfigChange }: HeatmapOptionsProps) 
   // Cross-invariant hot < cold: clamp the moved slider's VALUE against the
   // other one (bounds stay as the user set them).
   function onHotChange(range: BoundedValue): void {
-    const value = Math.max(Math.min(range.value, config.coldDays.value - 1), range.min);
-    onConfigChange({ hotDays: { ...range, value } });
+    const value = Math.max(Math.min(range.value, config.coldHours.value - 1), range.min);
+    onConfigChange({ hotHours: { ...range, value } });
   }
 
   function onColdChange(range: BoundedValue): void {
-    const value = Math.min(Math.max(range.value, config.hotDays.value + 1), range.max);
-    onConfigChange({ coldDays: { ...range, value } });
+    const value = Math.min(Math.max(range.value, config.hotHours.value + 1), range.max);
+    onConfigChange({ coldHours: { ...range, value } });
   }
 
   return (
@@ -68,20 +68,20 @@ export function HeatmapOptions({ config, onConfigChange }: HeatmapOptionsProps) 
 
       <RangeSlider
         label={<span style={{ color: hotColor }}>hot / new</span>}
-        valueText={`${config.hotDays.value} days`}
-        title="Files newer than this many days get the hot color"
-        range={config.hotDays}
+        valueText={`${config.hotHours.value} hours`}
+        title="Files newer than this many hours get the hot color"
+        range={config.hotHours}
         step={1}
-        hardMin={DAYS_HARD_MIN}
+        hardMin={HOURS_HARD_MIN}
         onChange={onHotChange}
       />
       <RangeSlider
         label={<span style={{ color: coldColor }}>cold / old</span>}
-        valueText={`${config.coldDays.value} days`}
-        title="Files older than this many days get the cold color"
-        range={config.coldDays}
+        valueText={`${config.coldHours.value} hours`}
+        title="Files older than this many hours get the cold color"
+        range={config.coldHours}
         step={1}
-        hardMin={DAYS_HARD_MIN}
+        hardMin={HOURS_HARD_MIN}
         onChange={onColdChange}
       />
 

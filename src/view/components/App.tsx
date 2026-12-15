@@ -331,8 +331,8 @@ export function App({
         colorMode={config.colorMode}
         gradKey={config.gradKey}
         field={config.field}
-        hotDays={config.hotDays.value}
-        coldDays={config.coldDays.value}
+        hotHours={config.hotHours.value}
+        coldHours={config.coldHours.value}
         sizing={tileSizing}
         onStatsChange={setStats}
         onFolderClick={handleFolderClick}
