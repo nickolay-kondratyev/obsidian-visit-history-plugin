@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T20:14:39Z
 id: tid_314_e
 title: "Heatmap: red square attention marker behind the rings"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T20:06:23Z
-status_updated_iso: 2026-12-15T20:06:23Z
+status_updated_iso: 2026-12-15T20:14:39Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
