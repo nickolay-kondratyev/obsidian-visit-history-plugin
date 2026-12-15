@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T20:11:18Z
 id: tid_313_e
 title: "Heatmap: live auto-update on vault changes, keeping view state"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T19:51:41Z
-status_updated_iso: 2026-12-15T19:51:41Z
+status_updated_iso: 2026-12-15T20:11:18Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
