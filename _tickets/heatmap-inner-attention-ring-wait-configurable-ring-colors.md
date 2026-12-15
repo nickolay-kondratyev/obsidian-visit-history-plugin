@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T19:23:41Z
 id: tid_309_e
 title: "Heatmap: inner attention ring (#wait) + configurable ring colors"
-status: open
+status: closed
 deps: [tid_303_e]
 links: []
 created_iso: 2026-12-15T19:10:20Z
-status_updated_iso: 2026-12-15T19:10:20Z
+status_updated_iso: 2026-12-15T19:23:41Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
