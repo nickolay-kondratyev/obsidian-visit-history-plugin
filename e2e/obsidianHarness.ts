@@ -518,6 +518,8 @@ declare global {
   interface ObsidianLeaf {
     openFile(file: unknown, openState?: { active: boolean }): Promise<void>;
     setViewState(viewState: { type: string; active?: boolean; state?: Record<string, unknown> }): Promise<void>;
+    /** The tab's own container — kept across the views it shows. */
+    containerEl: HTMLElement;
     view: {
       getViewType(): string;
       file?: { path: string } | null;
@@ -531,6 +533,7 @@ declare global {
         activeLeaf: ObsidianLeaf | null;
         getLeaf(newLeaf: boolean): ObsidianLeaf;
         getLeavesOfType(viewType: string): ObsidianLeaf[];
+        iterateAllLeaves(callback: (leaf: ObsidianLeaf) => void): void;
         setActiveLeaf(leaf: ObsidianLeaf, params: { focus: boolean }): void;
         openPopoutLeaf(): ObsidianLeaf;
         revealLeaf(leaf: ObsidianLeaf): Promise<void>;

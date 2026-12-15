@@ -20,7 +20,9 @@ inlining via the embed icon in live preview (`inlineNoteEmbedIcon.e2e.ts`),
 a heatmap staying drilled into its folder across a real app reload (`heatmapRemembersDrillDown.e2e.ts`,
 via `ObsidianHarness.reloadApp`),
 heatmap touch taps with REAL touch input (`heatmapTouchTap.e2e.ts`: tap a file → details
-card, tap Open → file active; writes a card screenshot to `.out/`), a horizontal swipe on
+card, tap Open → file active; writes a card screenshot to `.out/`), Back from a note opened in the heatmap
+returning to the heatmap at the same drilled-in folder — plain click opens in the heatmap's
+tab, Mod-/middle-click a new tab (`heatmapBackNavigation.e2e.ts`), a horizontal swipe on
 the heatmap canvas in Obsidian's mobile UI panning without opening the side drawer
 (`heatmapMobileSwipe.e2e.ts`; `ObsidianHarness.emulateMobile`),
 heatmap tile labels for many long Chinese + Latin names

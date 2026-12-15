@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
-import type { PointerEvent, RefObject } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent, RefObject } from 'react';
 import { hierarchy, treemap, treemapSquarify } from 'd3-hierarchy';
 import type { HierarchyRectangularNode } from 'd3-hierarchy';
 import { Zoom } from '@visx/zoom';
@@ -12,7 +12,7 @@ import { FileDetailsCard } from './FileDetailsCard';
 import { fmtBytes } from '../utils';
 import type { ColorMode, GradientKey, HeatField } from '../constants';
 import type { VaultNode } from '../../core/data/VaultNode';
-import type { IFileOpener } from '../../viewModel/FileOpener';
+import type { FileOpenTrigger, IFileOpener } from '../../viewModel/FileOpener';
 import { pruneArchiveFolders } from '../../viewModel/pruneArchiveFolders';
 import { filterVaultTree, isFilterActive, type HeatmapTreeFilter } from '../../viewModel/filterVaultTree';
 import { partitionTreemapNodes, type TreemapPartition } from '../../viewModel/partitionTreemapNodes';
@@ -396,9 +396,9 @@ export function TreemapViz({
   // neither flash the tooltip nor act twice.
 
   const applyTapOutcome = useCallback(
-    (outcome: TileTapOutcome) => {
+    (outcome: TileTapOutcome, trigger: FileOpenTrigger) => {
       setSelectedPath(outcome.selectedPath);
-      if (outcome.effect.kind === 'openFile') fileOpener.openFile(outcome.effect.path);
+      if (outcome.effect.kind === 'openFile') fileOpener.openFile(outcome.effect.path, trigger);
     },
     [fileOpener],
   );
@@ -408,25 +408,27 @@ export function TreemapViz({
   }, []);
 
   const handleLeafClick = useCallback(
-    (path: string) => applyTapOutcome(TileTapRules.fileTile(selectedPath, path, lastPointerKindRef.current)),
+    (path: string, trigger: FileOpenTrigger) =>
+      applyTapOutcome(TileTapRules.fileTile(selectedPath, path, lastPointerKindRef.current), trigger),
     [applyTapOutcome, selectedPath],
   );
 
   /** A click that no tile handled (they stop propagation) landed on empty canvas. */
   const handleEmptySpaceClick = useCallback(
-    () => applyTapOutcome(TileTapRules.emptySpace(selectedPath, lastPointerKindRef.current)),
+    (e: ReactMouseEvent) => applyTapOutcome(TileTapRules.emptySpace(selectedPath, lastPointerKindRef.current), e.nativeEvent),
     [applyTapOutcome, selectedPath],
   );
 
   const handleFolderNodeClick = useCallback(
     (d: HierarchyRectangularNode<VaultNode>) => {
-      applyTapOutcome(TileTapRules.folder());
+      // A folder tap never opens a file — only its selection reset applies.
+      setSelectedPath(TileTapRules.folder().selectedPath);
       // ancestors() walks up to the hierarchy root — which is the RENDERED
       // root — so slice(1) yields root-RELATIVE segments (folder names never
       // contain '/', they come from splitting vault paths on '/').
       onFolderClick(d.ancestors().reverse().slice(1).map(a => a.data.name));
     },
-    [applyTapOutcome, onFolderClick],
+    [onFolderClick],
   );
 
   // Derived, not stored: a refresh/filter that removes the selected file
@@ -525,7 +527,7 @@ export function TreemapViz({
                   labelLayout={labelLayout}
                   onClick={
                     d.data.path
-                      ? () => handleLeafClick(d.data.path!)
+                      ? (trigger: FileOpenTrigger) => handleLeafClick(d.data.path!, trigger)
                       : undefined
                   }
                 />
@@ -542,7 +544,7 @@ export function TreemapViz({
         <FileDetailsCard
           node={selectedLeaf}
           sizing={sizing}
-          onOpen={() => applyTapOutcome(TileTapRules.openButton(selectedPath))}
+          onOpen={(trigger) => applyTapOutcome(TileTapRules.openButton(selectedPath), trigger)}
           onClose={() => setSelectedPath(undefined)}
         />
       )}

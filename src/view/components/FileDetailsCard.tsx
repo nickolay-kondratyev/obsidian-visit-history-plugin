@@ -3,11 +3,13 @@ import { FileDetails } from './FileDetails';
 import { XIcon } from './icons';
 import type { VaultNode } from '../../core/data/VaultNode';
 import type { TileSizing } from '../../viewModel/tileSize';
+import type { FileOpenTrigger } from '../../viewModel/FileOpener';
 
 interface FileDetailsCardProps {
   node: HierarchyRectangularNode<VaultNode>;
   sizing: TileSizing;
-  onOpen: () => void;
+  /** Gets the click — a Mod-click opens in a new tab (see IFileOpener). */
+  onOpen: (trigger: FileOpenTrigger) => void;
   onClose: () => void;
 }
 
@@ -25,7 +27,7 @@ export function FileDetailsCard({ node, sizing, onOpen, onClose }: FileDetailsCa
         <FileDetails node={node} sizing={sizing} />
       </div>
       <div className="vt-file-card__actions">
-        <button type="button" className="vt-file-card__open" onClick={onOpen}>
+        <button type="button" className="vt-file-card__open" onClick={(e) => onOpen(e.nativeEvent)}>
           Open
         </button>
         <button type="button" className="vt-file-card__close" onClick={onClose} title="Close details" aria-label="Close details">

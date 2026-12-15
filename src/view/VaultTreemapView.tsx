@@ -90,6 +90,10 @@ export class VaultTreemapView extends ItemView {
 
   constructor(leaf: WorkspaceLeaf, pluginFactory: PluginFactory) {
     super(leaf);
+    // Navigable: a file opened from the heatmap replaces it IN THIS TAB, and
+    // Obsidian records the heatmap (getState — incl. the drill position) in the
+    // tab's history, so Back returns to it at the same folder.
+    this.navigation = true;
     this.pluginFactory = pluginFactory;
   }
 
@@ -172,6 +176,12 @@ export class VaultTreemapView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    // WHY: opening a file from the heatmap closes this view (navigation); a
+    // pending refresh would otherwise still walk the whole vault for nothing.
+    if (this.refreshTimer !== null) {
+      window.clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
     this.root?.unmount();
     this.root = null;
   }

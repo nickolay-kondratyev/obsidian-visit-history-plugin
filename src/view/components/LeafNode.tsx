@@ -7,6 +7,10 @@ import type { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
 import type { ColorMode, GradientKey, HeatField } from '../constants';
 import type { VaultNode } from '../../core/data/VaultNode';
 import type { AttentionRingColors, AttentionRings } from '../../viewModel/AttentionMarkerRule';
+import type { FileOpenTrigger } from '../../viewModel/FileOpener';
+
+/** `MouseEvent.button` of the middle (wheel) button — opens in a new tab, like a link. */
+const MIDDLE_MOUSE_BUTTON = 1;
 
 interface LeafNodeProps {
   d: HierarchyRectangularNode<VaultNode>;
@@ -28,8 +32,11 @@ interface LeafNodeProps {
   zoomScale: number;
   /** `undefined` until the label fonts are measured (first layout pass). */
   labelLayout: TileLabelLayout | undefined;
-  /** Pre-wired by TreemapViz to apply the tap rules (open / select) for this file. */
-  onClick?: () => void;
+  /**
+   * Pre-wired by TreemapViz to apply the tap rules (open / select) for this
+   * file. Gets the click (or middle-click) — it picks where the file opens.
+   */
+  onClick?: (trigger: FileOpenTrigger) => void;
 }
 
 function leafBgClassName(hovered: boolean, selected: boolean): string | undefined {
@@ -89,7 +96,13 @@ export function LeafNode({
       onClick={onClick ? (e: MouseEvent) => {
         // Handled here — the canvas-level click means "empty space".
         e.stopPropagation();
-        onClick();
+        onClick(e.nativeEvent);
+      } : undefined}
+      // A middle click fires `auxclick`, never `click`.
+      onAuxClick={onClick ? (e: MouseEvent) => {
+        if (e.button !== MIDDLE_MOUSE_BUTTON) return;
+        e.stopPropagation();
+        onClick(e.nativeEvent);
       } : undefined}
       style={{ cursor: 'pointer' }}
     >

@@ -201,6 +201,30 @@ so it sticks across restarts:
 - Two heatmap views open at once each hold their own state; last save
   wins, and a view picks up persisted config when (re)opened.
 
+## Opening a file (Back returns to the heatmap)
+
+`VaultTreemapView` is a navigable view (`navigation = true`). `ObsidianFileOpener`
+opens a file the way an Obsidian link click does: `openLinkText(path, '/',
+Keymap.isModEvent(click))`.
+
+- **Plain click / touch Open**: the note replaces the heatmap IN ITS OWN tab
+  (the heatmap's tab is the active one). Obsidian records the heatmap's view
+  state (incl. `currentFolderPath`) in that tab's history, so Back (tab ←,
+  Ctrl/Cmd+Alt+Left, mouse back) remounts the heatmap at the same drilled-in
+  folder, and Forward returns to the note. A PINNED heatmap tab is never
+  replaced — Obsidian opens a new tab instead.
+- **Mod-click / middle-click** (`auxclick`, button 1): new tab (Mod+Alt =
+  split, Mod+Alt+Shift = window); the heatmap stays.
+- **Side effect (Obsidian convention for navigable views, like Graph/Canvas)**:
+  ANY plain "open in current tab" (file explorer, quick switcher, links in a
+  sidebar) also replaces the heatmap when its tab is the active or most
+  recently used one — Back restores it. Pin the heatmap tab to keep it.
+
+The React side stays Obsidian-agnostic: it passes the native click
+(`FileOpenTrigger`) through `IFileOpener`; the boundary reads it. Covered by
+`e2e/heatmapBackNavigation.e2e.ts` (same tab + Back/Forward, status bar
+class, Mod-click, middle-click, Back after a reload-restored heatmap).
+
 ## Touch input
 
 Pure rules in `viewModel/TileTapRules.ts` (unit-tested), decided PER EVENT
