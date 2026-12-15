@@ -25,8 +25,12 @@ export class FakeVaultUtil implements VaultUtil {
     return file === undefined ? undefined : FakeVaultUtil.neverVisited(file);
   }
 
+  getTags(): string[] {
+    return [];
+  }
+
   private static neverVisited(file: TFile): TrackedFile {
-    return { file, timeMetadata: { createdMs: 0, modifiedMs: 0, visitedMs: null, totalFocusMs: 0 } };
+    return { file, timeMetadata: { createdMs: 0, modifiedMs: 0, visitedMs: null, totalFocusMs: 0 }, tags: [] };
   }
 }
 

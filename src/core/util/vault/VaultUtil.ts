@@ -1,7 +1,8 @@
-import { App, normalizePath, TFile } from 'obsidian';
+import { App, getAllTags, normalizePath, TFile } from 'obsidian';
 import { FileTimeMetadata } from "../../data/FileTimeMetadata";
 import { VisitStatsProvider } from "../../service/visitHistoryService/VisitStatsProvider";
 import { IsTrackedProvider } from "./IsTrackedProvider";
+import { NoteTags } from "../tag/NoteTags";
 
 export interface VaultUtil {
   getName(): string;
@@ -21,6 +22,14 @@ export interface VaultUtil {
    * exists there or it is not tracked. Read-only.
    */
   getTrackedFile(path: string): Promise<TrackedFile | undefined>;
+
+  /**
+   * The file's tags (`#`-prefixed; frontmatter + inline) from Obsidian's
+   * metadataCache as resolved NOW, deduplicated case-insensitively (first
+   * spelling wins, order kept). Empty when the file has no cache entry
+   * (e.g. canvas) or no tags.
+   */
+  getTags(file: TFile): string[];
 }
 
 /** File in vault that is part of
@@ -30,6 +39,8 @@ export interface VaultUtil {
 export interface TrackedFile {
   file: TFile;
   timeMetadata: FileTimeMetadata,
+  /** See {@link VaultUtil.getTags}. */
+  tags: string[];
 }
 
 export class VaultUtilDefault implements VaultUtil {
@@ -61,6 +72,12 @@ export class VaultUtilDefault implements VaultUtil {
     return this.toTrackedFile(file);
   }
 
+  getTags(file: TFile): string[] {
+    const cache = this.app.metadataCache.getFileCache(file);
+    if (cache === null) return [];
+    return NoteTags.dedupe(getAllTags(cache) ?? []);
+  }
+
   /** The ONE mapping of a tracked file onto its time metadata (heatmap + API read the same). */
   private async toTrackedFile(file: TFile): Promise<TrackedFile> {
     const visitStats = await this.visitStatsProvider.getVisitStats(file);
@@ -72,6 +89,7 @@ export class VaultUtilDefault implements VaultUtil {
         visitedMs: visitStats.lastVisitMs,
         totalFocusMs: visitStats.totalFocusMs,
       },
+      tags: this.getTags(file),
     };
   }
 }

@@ -62,7 +62,7 @@ export function buildVaultTree(vaultName: string, trackedFiles: TrackedFile[]): 
  * leaf fields — the public API builds its leaves here too, so its colors use
  * exactly the heatmap's type and timestamps.
  */
-export function buildLeafNode({file, timeMetadata}: TrackedFile): VaultNode | undefined {
+export function buildLeafNode({file, timeMetadata, tags}: TrackedFile): VaultNode | undefined {
   const type = classifyFile(file);
   if (!type) return undefined;
   return {
@@ -74,5 +74,8 @@ export function buildLeafNode({file, timeMetadata}: TrackedFile): VaultNode | un
     lastModifiedAt: timeMetadata.modifiedMs,
     lastVisitedAt: timeMetadata.visitedMs,
     totalFocusMs: timeMetadata.totalFocusMs,
+    // WHY md only: an Excalidraw drawing's frontmatter tags (e.g. #excalidraw)
+    // and text elements are drawing internals, not note tags.
+    tags: type === 'md' ? tags : [],
   };
 }

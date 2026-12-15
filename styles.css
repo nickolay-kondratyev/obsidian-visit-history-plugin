@@ -924,6 +924,13 @@ body.theme-light .vault-heatmap-view {
   stroke-linejoin: round;
 }
 
+/* Tag line under a file name — smaller + dimmer than the name (font size is
+   read by CanvasLabelFontProbe; the tag-line fit derives from it). */
+.vault-heatmap-view .leaf-node__tags {
+  font-size: 9px;
+  fill: rgba(255, 255, 255, 0.58);
+}
+
 .vault-heatmap-view .leaf-node__field-ago {
   fill: rgba(255, 255, 255, 0.62);
 }

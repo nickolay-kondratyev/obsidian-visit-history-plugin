@@ -1,5 +1,6 @@
 import type { CharWidthMeasurer } from './CharWidthMeasurer';
 import { LabelLineFitter } from './LabelLineFitter';
+import { TagLineFitter } from './TagLineFitter';
 
 /** A label font as actually rendered: its measured char widths + CSS font size. */
 export interface LabelFont {
@@ -7,10 +8,12 @@ export interface LabelFont {
   readonly fontSizePx: number;
 }
 
-/** The three treemap label fonts (`styles.css` classes in parentheses). */
+/** The treemap label fonts (`styles.css` classes in parentheses). */
 export interface LabelFonts {
   /** File + collapsed-folder tiles, incl. corner labels (`.leaf-node__label`). */
   readonly tile: LabelFont;
+  /** Tag line under a file tile's name (`.leaf-node__tags`). */
+  readonly tileTags: LabelFont;
   /** Folder header below the top level (`.folder-node__label`). */
   readonly folder: LabelFont;
   /** Top-level folder header (`.folder-node__label--top`). */
@@ -39,9 +42,12 @@ export interface TileLabels {
   readonly title: readonly LabelLine[];
   /** Bottom-right corner label (right edge at `xPx`), when it fits. */
   readonly corner: LabelLine | undefined;
+  /** File tiles only: one tag line right under the title, when it fits. */
+  readonly tags: LabelLine | undefined;
 }
 
-const NO_LABELS: TileLabels = { title: [], corner: undefined };
+const NO_LABELS: TileLabels = { title: [], corner: undefined, tags: undefined };
+const NO_TAGS: readonly string[] = [];
 
 /** Inset of tile labels from the tile edges. */
 const LABEL_PAD_PX = 3;
@@ -67,11 +73,15 @@ const TOP_FOLDER_DEPTH = 1;
  *
  * Tile titles wrap over as many lines as the height allows (collapsed folders:
  * one line) and end in "…" when cut; a shown corner label reserves its own
- * bottom line, so the title never overlaps it. Folder headers are one line
+ * bottom line, so the title never overlaps it. A file tile's tags take ONE
+ * smaller line right under the title — only in height the title left unused
+ * (the name keeps priority), never over the corner band. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */
 export class TileLabelLayout {
   private readonly tileFitter: LabelLineFitter;
+  private readonly tagFitter: TagLineFitter;
+  private readonly tagLineHeightPx: number;
   private readonly folderFitter: LabelLineFitter;
   private readonly topFolderFitter: LabelLineFitter;
   private readonly lineHeightPx: number;
@@ -79,20 +89,28 @@ export class TileLabelLayout {
 
   constructor(private readonly fonts: LabelFonts) {
     this.tileFitter = new LabelLineFitter(fonts.tile.measurer);
+    this.tagFitter = new TagLineFitter(fonts.tileTags.measurer);
+    this.tagLineHeightPx = fonts.tileTags.fontSizePx * LINE_HEIGHT_EM;
     this.folderFitter = new LabelLineFitter(fonts.folder.measurer);
     this.topFolderFitter = new LabelLineFitter(fonts.topFolder.measurer);
     this.lineHeightPx = fonts.tile.fontSizePx * LINE_HEIGHT_EM;
     this.titleMinWidthPx = fonts.tile.fontSizePx * TITLE_MIN_WIDTH_EM;
   }
 
-  /** File tile: wrapped name + optional corner label (e.g. "3d ago"). */
-  leafLabels(tile: TileSize, zoomScale: number, name: string, cornerText: string | undefined): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY);
+  /** File tile: wrapped name + optional tag line + optional corner label (e.g. "3d ago"). */
+  leafLabels(
+    tile: TileSize,
+    zoomScale: number,
+    name: string,
+    cornerText: string | undefined,
+    tags: readonly string[] = NO_TAGS,
+  ): TileLabels {
+    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags);
   }
 
   /** Collapsed dense folder tile: single-line name + file-count corner label. */
   collapsedFolderLabels(tile: TileSize, zoomScale: number, name: string, countLabel: string): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, countLabel, 1);
+    return this.tileLabels(tile, zoomScale, name, countLabel, 1, NO_TAGS);
   }
 
   /** Folder header: single line, `undefined` when the rect is too small for it. */
@@ -111,6 +129,7 @@ export class TileLabelLayout {
     title: string,
     cornerText: string | undefined,
     maxTitleLines: number,
+    tags: readonly string[],
   ): TileLabels {
     const width = tile.width * zoomScale;
     const height = tile.height * zoomScale;
@@ -132,7 +151,17 @@ export class TileLabelLayout {
         baselinePx: LABEL_PAD_PX + this.fonts.tile.fontSizePx + i * this.lineHeightPx,
       })),
       corner,
+      tags: lines.length > 0 ? this.tagLine(width, titleBottom, lines.length, tags) : undefined,
     };
+  }
+
+  /** The tag line in the band right under `titleLineCount` title lines, if it fits above `bottomPx`. */
+  private tagLine(width: number, bottomPx: number, titleLineCount: number, tags: readonly string[]): LabelLine | undefined {
+    const topPx = LABEL_PAD_PX + titleLineCount * this.lineHeightPx;
+    if (tags.length === 0 || topPx + this.tagLineHeightPx > bottomPx) return undefined;
+    const text = this.tagFitter.fit(tags, width - 2 * LABEL_PAD_PX);
+    if (text === undefined) return undefined;
+    return { text, xPx: LABEL_PAD_PX, baselinePx: topPx + this.fonts.tileTags.fontSizePx };
   }
 
   private cornerLine(width: number, height: number, text: string | undefined): LabelLine | undefined {

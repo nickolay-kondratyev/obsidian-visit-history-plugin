@@ -54,6 +54,7 @@ describe('VisitHistoryApiDefault', () => {
         getFiles: () => files,
         getFileByPath: (path: string) => files.find(f => f.path === path) ?? null,
       },
+      metadataCache: { getFileCache: () => null },
     } as unknown as App;
     const visitStatsProvider = new VisitHistoryServiceV3(docIdService, new VhV3DurationStore(hidden), new VisitStatsCache());
     const vaultUtil = new VaultUtilDefault(app, visitStatsProvider, new IsTrackedProviderDefault());

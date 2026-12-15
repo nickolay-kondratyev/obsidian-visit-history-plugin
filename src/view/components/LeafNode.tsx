@@ -60,11 +60,12 @@ export function LeafNode({
   // stays meaningful there; the tooltip still shows all three stamps.
   const fieldAgo = leafFieldAgo(d.data, field, Date.now());
   const name = d.data.name;
+  const tags = d.data.tags;
   // Memoized so pan frames and hover re-renders skip re-fitting; only a zoom
   // change (new on-screen size) re-fits.
   const labels = useMemo(
-    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo),
-    [labelLayout, lw, lh, zoomScale, name, fieldAgo],
+    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo, tags),
+    [labelLayout, lw, lh, zoomScale, name, fieldAgo, tags],
   );
 
   return (

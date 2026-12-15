@@ -8,14 +8,14 @@ interface TileLabelTextProps {
 }
 
 /**
- * Draws a tile's title lines (one `<tspan>` per line) and corner label.
+ * Draws a tile's title lines (one `<tspan>` per line), tag line and corner label.
  * Positions are ON-SCREEN px: the `scale(1 / zoom)` group undoes the treemap
  * zoom, so text keeps a constant on-screen size at every zoom level.
  * WHY-NOT foreignObject + CSS wrapping: iOS WebKit misplaces foreignObject
  * content under transformed parents, and the zoom is a transform.
  */
 export function TileLabelText({ labels, zoomScale, cornerClassName }: TileLabelTextProps) {
-  const { title, corner } = labels;
+  const { title, corner, tags } = labels;
   if (title.length === 0 && !corner) return null;
   return (
     <g transform={`scale(${1 / zoomScale})`}>
@@ -26,6 +26,11 @@ export function TileLabelText({ labels, zoomScale, cornerClassName }: TileLabelT
               {line.text}
             </tspan>
           ))}
+        </text>
+      )}
+      {tags && (
+        <text x={tags.xPx} y={tags.baselinePx} className="leaf-node__label leaf-node__tags">
+          {tags.text}
         </text>
       )}
       {corner && (

@@ -31,6 +31,23 @@ export function normalizePath(path: string): string {
     .replace(/\/$/, '');
 }
 
+/**
+ * Mirrors Obsidian's getAllTags: frontmatter `tags` (string or list, `#` added)
+ * then inline tags, duplicates kept (callers dedupe).
+ */
+export function getAllTags(cache: {
+  frontmatter?: { tags?: unknown };
+  tags?: { tag: string }[];
+}): string[] | null {
+  const raw = cache.frontmatter?.tags;
+  const fmTags = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\s,]+/) : [];
+  const fromFrontmatter = fmTags
+    .filter((t): t is string => typeof t === 'string' && t.length > 0)
+    .map(t => (t.startsWith('#') ? t : `#${t}`));
+  const all = [...fromFrontmatter, ...(cache.tags ?? []).map(t => t.tag)];
+  return all.length > 0 ? all : null;
+}
+
 export class Notice {
   constructor(readonly message: string) {
   }

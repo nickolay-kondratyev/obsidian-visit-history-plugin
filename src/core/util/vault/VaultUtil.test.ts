@@ -6,13 +6,26 @@ import type { VisitStatsProvider } from '../../service/visitHistoryService/Visit
 import { VisitStats } from '../../service/visitHistoryService/VisitStats';
 import { makeTFile } from '../../../testSupport/fileFactory';
 
+/** The metadataCache fields getAllTags reads. */
+interface FakeFileCache {
+  frontmatter?: { tags?: unknown };
+  tags?: { tag: string }[];
+}
+
 /** GIVEN a vault holding exactly these files (system-boundary App stub). */
-function makeVaultUtil(files: TFile[], visitStats: VisitStats = VisitStats.EMPTY): VaultUtilDefault {
+function makeVaultUtil(
+  files: TFile[],
+  visitStats: VisitStats = VisitStats.EMPTY,
+  cacheByPath: Record<string, FakeFileCache> = {},
+): VaultUtilDefault {
   const app = {
     vault: {
       getName: () => 'test-vault',
       getFiles: () => files,
       getFileByPath: (path: string) => files.find(f => f.path === path) ?? null,
+    },
+    metadataCache: {
+      getFileCache: (file: TFile) => cacheByPath[file.path] ?? null,
     },
   } as unknown as App;
   const visitStatsProvider: VisitStatsProvider = {
@@ -46,7 +59,7 @@ describe('VaultUtilDefault', () => {
       const files = await vaultUtil.getTrackedFiles();
       // THEN the tracked file carries its metadata
       expect(files).toEqual([
-        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: null, totalFocusMs: 0 } },
+        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: null, totalFocusMs: 0 }, tags: [] },
       ]);
     });
 
@@ -78,7 +91,7 @@ describe('VaultUtilDefault', () => {
       const trackedFile = await vaultUtil.getTrackedFile('notes/a.md');
       // THEN it carries the same metadata getTrackedFiles would
       expect(trackedFile).toEqual(
-        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: 1234, totalFocusMs: 999 } },
+        { file: tracked, timeMetadata: { createdMs: 11, modifiedMs: 22, visitedMs: 1234, totalFocusMs: 999 }, tags: [] },
       );
     });
 
@@ -114,6 +127,42 @@ describe('VaultUtilDefault', () => {
       // WHEN resolving it
       // THEN nothing comes back
       expect(await vaultUtil.getTrackedFile('_visit_history/x.md')).toBeUndefined();
+    });
+  });
+  describe('getTags', () => {
+    it('should return frontmatter then inline tags, deduplicated case-insensitively', () => {
+      // GIVEN a note tagged in frontmatter and inline, with a repeat in another case
+      const note = makeTFile({ path: 'a.md' });
+      const vaultUtil = makeVaultUtil([note], VisitStats.EMPTY, {
+        'a.md': { frontmatter: { tags: ['project', 'Idea'] }, tags: [{ tag: '#idea' }, { tag: '#todo' }] },
+      });
+      // WHEN reading its tags
+      const tags = vaultUtil.getTags(note);
+      // THEN each tag appears once, first spelling, in order
+      expect(tags).toEqual(['#project', '#Idea', '#todo']);
+    });
+
+    it('should return no tags for a file without a cache entry', () => {
+      // GIVEN a canvas (metadataCache has no entry for it)
+      const canvas = makeTFile({ path: 'b.canvas' });
+      const vaultUtil = makeVaultUtil([canvas]);
+      // WHEN reading its tags
+      const tags = vaultUtil.getTags(canvas);
+      // THEN there are none
+      expect(tags).toEqual([]);
+    });
+  });
+
+  describe('getTrackedFiles tags', () => {
+    it('should carry the file tags on the tracked file', async () => {
+      // GIVEN a tagged note
+      const vaultUtil = makeVaultUtil([makeTFile({ path: 'a.md' })], VisitStats.EMPTY, {
+        'a.md': { tags: [{ tag: '#idea' }] },
+      });
+      // WHEN resolving tracked files
+      const [trackedFile] = await vaultUtil.getTrackedFiles();
+      // THEN its tags ride along
+      expect(trackedFile?.tags).toEqual(['#idea']);
     });
   });
 });

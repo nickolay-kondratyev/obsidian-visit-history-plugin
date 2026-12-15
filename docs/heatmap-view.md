@@ -237,6 +237,16 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
   (zoomed) size: file titles wrap over as many lines as fit; collapsed-folder
   titles and folder headers are one line; a shown corner label reserves its own
   bottom line (the title never overlaps it). So zooming in reveals names.
+- Tag line: a file tile shows its note tags (`#a #b`, frontmatter + inline via
+  metadataCache `getAllTags`, deduplicated case-insensitively, first spelling
+  wins; md only — not canvas/Excalidraw) on ONE smaller line right under the
+  name, only in height the name left unused and never over the corner band —
+  the name keeps priority. `TagLineFitter`: all tags; else the whole tags that
+  fit + " …"; else the first tag cut with "…" if ≥ 2 chars of it stay; else
+  hidden. Font `.leaf-node__tags` (9 px). Tags are read once per tree build
+  (`VaultUtil.getTags` → `TrackedFile.tags` → `buildLeafNode` → `VaultNode.tags`);
+  the view refreshes on metadataCache `changed` only when a file's tags differ
+  from the last build (typing never rebuilds the tree).
 - Labels render inside a `scale(1 / zoom)` group (`TileLabelText`, one
   `<tspan>` per line) → constant on-screen font size at every zoom.
   NOT `<foreignObject>`: iOS WebKit misplaces it under transformed parents.

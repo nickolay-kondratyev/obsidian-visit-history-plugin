@@ -11,10 +11,12 @@ function tracked(
   visitedMs: number | null = null,
   size = 10,
   totalFocusMs = 0,
+  tags: string[] = [],
 ): TrackedFile {
   return {
     file: makeTFile({ path, size, ctime: 100, mtime: 200 }),
     timeMetadata: { createdMs: 100, modifiedMs: 200, visitedMs, totalFocusMs },
+    tags,
   };
 }
 
@@ -93,5 +95,24 @@ describe('buildVaultTree', () => {
     const root = buildVaultTree(VAULT_NAME, [tracked('a.md', 1, 10, totalFocusMs)]);
     // THEN totalFocusMs mirrors FileTimeMetadata.totalFocusMs
     expect(childNamed(root, 'a.md').totalFocusMs).toBe(totalFocusMs);
+  });
+  describe('leaf tags', () => {
+    it('should carry a note\'s tags onto its leaf', () => {
+      // GIVEN a tagged note
+      const root = buildVaultTree(VAULT_NAME, [tracked('a.md', null, 10, 0, ['#idea'])]);
+      // WHEN reading its leaf
+      const leaf = childNamed(root, 'a.md');
+      // THEN the tags are there
+      expect(leaf.tags).toEqual(['#idea']);
+    });
+
+    it('should leave an Excalidraw drawing without tags', () => {
+      // GIVEN an Excalidraw markdown file whose cache reports tags
+      const root = buildVaultTree(VAULT_NAME, [tracked('d.excalidraw.md', null, 10, 0, ['#excalidraw'])]);
+      // WHEN reading its leaf
+      const leaf = childNamed(root, 'd.excalidraw.md');
+      // THEN no tags are shown
+      expect(leaf.tags).toEqual([]);
+    });
   });
 });

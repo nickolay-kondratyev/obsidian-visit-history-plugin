@@ -514,6 +514,7 @@ declare global {
         getAbstractFileByPath(path: string): unknown;
         getFileByPath(path: string): { stat: { mtime: number } } | null;
         getMarkdownFiles(): unknown[];
+        process(file: unknown, fn: (data: string) => string): Promise<string>;
       };
       metadataCache: {
         resolvedLinks: Record<string, Record<string, number> | undefined>;

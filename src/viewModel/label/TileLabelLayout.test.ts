@@ -7,7 +7,10 @@ import { FakeCharWidthMeasurer } from '../../testSupport/FakeCharWidthMeasurer';
 const FONT_SIZE_PX = 10;
 const LINE_HEIGHT_PX = 12;
 const FONT: LabelFont = { measurer: new FakeCharWidthMeasurer(), fontSizePx: FONT_SIZE_PX };
-const layout = new TileLabelLayout({ tile: FONT, folder: FONT, topFolder: FONT });
+// Tag font 5 px → tag line height 6 (same fake char widths).
+const TAG_FONT_SIZE_PX = 5;
+const TAG_FONT: LabelFont = { measurer: new FakeCharWidthMeasurer(), fontSizePx: TAG_FONT_SIZE_PX };
+const layout = new TileLabelLayout({ tile: FONT, tileTags: TAG_FONT, folder: FONT, topFolder: FONT });
 
 const ZOOM_1 = 1;
 const LONG_NAME = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda';
@@ -127,6 +130,89 @@ describe('TileLabelLayout', () => {
       });
     });
 
+    describe('tag line', () => {
+      const TAGS = ['#project', '#idea'];
+
+      it('should show the tags on the line right under a one-line name', () => {
+        const labels = layout.leafLabels({ width: 200, height: 60 }, ZOOM_1, 'Short.md', undefined, TAGS);
+
+        // top of line 2 = 3 pad + 12 → baseline 15 + 5
+        expect(labels.tags).toEqual({ text: '#project #idea', xPx: 3, baselinePx: 20 });
+      });
+
+      it('should cut the tags with an ellipsis when not all fit the width', () => {
+        // inner width 104 px → 17 chars: "#project #idea …" (16) fits, all 3 tags (20) don't
+        const labels = layout.leafLabels({ width: 110, height: 60 }, ZOOM_1, 'Short.md', undefined, [...TAGS, '#todo']);
+
+        expect(labels.tags?.text).toBe('#project #idea …');
+      });
+
+      it('should hide the tags when the tile has no height left under the name', () => {
+        // one title line ends at 15; the 6 px tag line needs height ≥ 21
+        const labels = layout.leafLabels({ width: 200, height: 20 }, ZOOM_1, 'Short.md', undefined, TAGS);
+
+        expect(labels.tags).toBeUndefined();
+      });
+
+      it('should show the tags once the tile is exactly tall enough', () => {
+        const labels = layout.leafLabels({ width: 200, height: 21 }, ZOOM_1, 'Short.md', undefined, TAGS);
+
+        expect(labels.tags).toBeDefined();
+      });
+
+      it('should hide the tags when the tile is too narrow for any name', () => {
+        const labels = layout.leafLabels({ width: 30, height: 60 }, ZOOM_1, 'Short.md', undefined, TAGS);
+
+        expect(labels.tags).toBeUndefined();
+      });
+
+      it('should hide the tags when the wrapped name leaves less than a tag line of height', () => {
+        // 4 name lines end at 51; the tag line would end at 57
+        const labels = layout.leafLabels({ width: 100, height: 56 }, ZOOM_1, LONG_NAME, undefined, TAGS);
+
+        expect(labels.tags).toBeUndefined();
+      });
+
+      it('should never change the name lines', () => {
+        // GIVEN tiles of many sizes, each laid out with and without tags
+        const sizes = [20, 21, 30, 36, 47, 60, 100].flatMap((height) =>
+          [36, 60, 100, 200].map((width) => ({ width, height })),
+        );
+
+        // WHEN compared, THEN the title is identical in every tile
+        const changed = sizes.filter((tile) => {
+          const withTags = layout.leafLabels(tile, ZOOM_1, LONG_NAME, AGO, TAGS);
+          const without = layout.leafLabels(tile, ZOOM_1, LONG_NAME, AGO);
+          return JSON.stringify(withTags.title) !== JSON.stringify(without.title);
+        });
+        expect(changed).toEqual([]);
+      });
+
+      it('should never let the tags overlap the corner label', () => {
+        // GIVEN tiles of many heights with a short name, tags AND a corner label
+        const heights = [36, 40, 41, 42, 47, 48, 60, 100];
+
+        // WHEN laid out, THEN the tag line ends above the corner line's top
+        const overlapping = heights.filter((height) => {
+          const { tags, corner } = layout.leafLabels({ width: 200, height }, ZOOM_1, 'Short.md', AGO, TAGS);
+          if (!tags || !corner) return false;
+          const tagBottom = tags.baselinePx - TAG_FONT_SIZE_PX + TAG_FONT_SIZE_PX * 1.2;
+          const cornerTop = corner.baselinePx - LINE_HEIGHT_PX;
+          return tagBottom > cornerTop;
+        });
+        expect(overlapping).toEqual([]);
+      });
+
+      it('should reveal the tags when zooming in', () => {
+        // GIVEN a tile with no room for tags at zoom 1
+        const tile = { width: 100, height: 20 };
+
+        const labels = layout.leafLabels(tile, 2, 'Short.md', undefined, TAGS);
+
+        expect(labels.tags?.text).toBe('#project #idea');
+      });
+    });
+
     describe('zoom', () => {
       // GIVEN a tile too small for any label at zoom 1
       const tinyTile = { width: 20, height: 10 };
@@ -175,6 +261,12 @@ describe('TileLabelLayout', () => {
       const labels = layout.collapsedFolderLabels({ width: 60, height: 200 }, ZOOM_1, LONG_NAME, '12 files');
 
       expect(titleTexts(labels)).toEqual(['alpha be…']);
+    });
+
+    it('should show no tag line', () => {
+      const labels = layout.collapsedFolderLabels({ width: 200, height: 100 }, ZOOM_1, 'notes', '12 files');
+
+      expect(labels.tags).toBeUndefined();
     });
 
     it('should show the file count in the corner', () => {

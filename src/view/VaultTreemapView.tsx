@@ -5,6 +5,7 @@ import { buildVaultTree } from '../viewModel/buildVaultTree';
 import { PluginFactory } from "../core/init/PluginFactory";
 import { ObsidianFileOpener } from '../viewModel/FileOpener';
 import { FolderNoteRule } from '../viewModel/FolderNoteRule';
+import { NoteTags } from '../core/util/tag/NoteTags';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -28,7 +29,8 @@ export const CSS_CLASS_HEATMAP_ACTIVE = 'vault-heatmap-active';
  * Responsibilities:
  * - Mounts/unmounts the React tree inside an Obsidian leaf panel.
  * - Builds the VaultNode tree from the plugin's visit tracking infrastructure.
- * - Re-renders on vault change events (create/delete/rename) and on an
+ * - Re-renders on vault change events (create/delete/rename), on a tag edit
+ *   (metadataCache 'changed' — after Obsidian re-parsed the file) and on an
  *   explicit refresh() (e.g. after modified times were restored from git).
  * - Follows folder notes: opening one drills the heatmap into its folder
  *   (setting-gated, see FolderNoteRule).
@@ -52,6 +54,12 @@ export class VaultTreemapView extends ItemView {
    * mis-triggers the guard because {@link isVaultLevel} is false there.
    */
   private atVaultRoot = true;
+  /**
+   * Tags per file path as of the last tree build — a metadataCache 'changed'
+   * event refreshes only when the file's tags differ (most edits don't touch
+   * tags, so typing never rebuilds the tree).
+   */
+  private shownTagsByPath = new Map<string, readonly string[]>();
   /** App's "drill into folder" function; undefined until App mounts. */
   private followFolder: ((folderPath: string) => void) | undefined;
 
@@ -121,6 +129,7 @@ export class VaultTreemapView extends ItemView {
     this.registerEvent(this.app.vault.on('create', () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on('delete', () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on('rename', () => this.scheduleRefresh()));
+    this.registerEvent(this.app.metadataCache.on('changed', (file) => this.refreshIfTagsChanged(file)));
     // file-open also fires when switching to a tab of an already-open note.
     this.registerEvent(this.app.workspace.on('file-open', this.handleFileOpen));
   }
@@ -167,6 +176,15 @@ export class VaultTreemapView extends ItemView {
     }, this.REFRESH_DEBOUNCE_MS);
   }
 
+  private refreshIfTagsChanged(file: TFile): void {
+    const shown = this.shownTagsByPath.get(file.path);
+    // Unknown path: a new file — its 'create' event already refreshes.
+    if (shown === undefined) return;
+    if (!NoteTags.sameList(shown, this.pluginFactory.vaultUtil.getTags(file))) {
+      this.scheduleRefresh();
+    }
+  }
+
   /** Re-reads the vault and re-renders (also called after restoring modified times from git). */
   async refresh(): Promise<void> {
     const vaultUtil = this.pluginFactory.vaultUtil;
@@ -174,6 +192,7 @@ export class VaultTreemapView extends ItemView {
     // per doc id inside VisitHistoryServiceV3).
     const trackedFiles = await vaultUtil.getTrackedFiles();
     const data = buildVaultTree(vaultUtil.getName(), trackedFiles);
+    this.shownTagsByPath = new Map(trackedFiles.map(({file, tags}) => [file.path, tags]));
 
     const fileOpener = new ObsidianFileOpener(this.app);
     // Re-probed per refresh (one cheap stat): a vault can become a repo while open.

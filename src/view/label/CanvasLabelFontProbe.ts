@@ -16,10 +16,11 @@ export class CanvasLabelFontProbe {
   /** `undefined` (logged) when a font cannot be read — the treemap then draws no labels. */
   static readLabelFonts(svg: SVGSVGElement): LabelFonts | undefined {
     const tile = CanvasLabelFontProbe.read(svg, 'leaf-node__label');
+    const tileTags = CanvasLabelFontProbe.read(svg, 'leaf-node__label leaf-node__tags');
     const folder = CanvasLabelFontProbe.read(svg, 'folder-node__label');
     const topFolder = CanvasLabelFontProbe.read(svg, 'folder-node__label folder-node__label--top');
-    if (!tile || !folder || !topFolder) return undefined;
-    return { tile, folder, topFolder };
+    if (!tile || !tileTags || !folder || !topFolder) return undefined;
+    return { tile, tileTags, folder, topFolder };
   }
 
   /** Computed font of a throwaway `<text class=…>` placed inside the treemap svg (scoped CSS applies). */

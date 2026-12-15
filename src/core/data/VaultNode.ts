@@ -56,4 +56,11 @@ export interface VaultNode {
    * Drives tile size in the heatmap's "visit time" sizing mode.
    */
   totalFocusMs?: number;
+
+  /**
+   * The note's tags (`#`-prefixed, deduplicated, frontmatter + inline), drawn
+   * as a line under the tile name when there is room. Empty for canvas and
+   * Excalidraw files. `undefined` on folder nodes.
+   */
+  tags?: readonly string[];
 }
