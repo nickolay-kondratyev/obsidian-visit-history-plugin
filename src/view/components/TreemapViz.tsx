@@ -177,7 +177,8 @@ export function TreemapViz({
   const tooltipSizeRef = useRef<{ width: number; height: number }>({ width: 230, height: 140 });
 
   const [dims, setDims] = useState({ w: 800, h: 600 });
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  // By PATH, not index: a live refresh reorders the leaves under a resting pointer.
+  const [hoveredPath, setHoveredPath] = useState<string | undefined>(undefined);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [labelLayout, setLabelLayout] = useState<TileLabelLayout | undefined>(undefined);
   /** File selected by a TOUCH tap — its details card is open (TileTapRules). */
@@ -341,9 +342,9 @@ export function TreemapViz({
   const TOOLTIP_GAP = 8;
 
   const handleLeafMove = useCallback(
-    (e: PointerEvent, d: HierarchyRectangularNode<VaultNode>, i: number) => {
+    (e: PointerEvent, d: HierarchyRectangularNode<VaultNode>) => {
       if (!TileTapRules.showsHoverTooltip(TileTapRules.pointerKind(e.pointerType))) return;
-      if (hoveredIdx !== i) setHoveredIdx(i);
+      if (hoveredPath !== d.data.path) setHoveredPath(d.data.path);
       const vizRect = containerRef.current?.getBoundingClientRect();
       if (!vizRect) {
         setTooltip({ x: e.clientX + TOOLTIP_GAP, y: e.clientY + TOOLTIP_GAP, node: d });
@@ -379,11 +380,11 @@ export function TreemapViz({
 
       setTooltip({ x: tx, y: ty, node: d });
     },
-    [hoveredIdx],
+    [hoveredPath],
   );
 
   const handleLeafLeave = useCallback(() => {
-    setHoveredIdx(null);
+    setHoveredPath(undefined);
     setTooltip(null);
   }, []);
 
@@ -443,6 +444,15 @@ export function TreemapViz({
   useEffect(() => {
     if (selectedPath !== undefined && selectedLeaf === undefined) setSelectedPath(undefined);
   }, [selectedPath, selectedLeaf]);
+
+  // The tooltip's node re-resolved by path in the CURRENT layout: a live
+  // refresh under a resting pointer must not keep showing the old tree's
+  // stats (or a deleted file). Path-less nodes have nothing to re-resolve.
+  const tooltipNode = useMemo(() => {
+    if (!tooltip) return undefined;
+    const path = tooltip.node.data.path;
+    return path === undefined ? tooltip.node : leaves.find(l => l.data.path === path);
+  }, [leaves, tooltip]);
 
   // ── Render ────────────────────────────────────────────────────────────
 
@@ -512,7 +522,7 @@ export function TreemapViz({
                 <LeafNode
                   key={'l' + i}
                   d={d}
-                  hovered={hoveredIdx === i}
+                  hovered={d.data.path !== undefined && d.data.path === hoveredPath}
                   selected={d.data.path !== undefined && d.data.path === selectedPath}
                   attentionRings={attentionMarkerRule.ringsFor(d.data.tags)}
                   attentionRingColors={attentionMarkerRule.colors}
@@ -521,7 +531,7 @@ export function TreemapViz({
                   field={field}
                   hotMs={hotMs}
                   coldMs={coldMs}
-                  onPointerMove={e => handleLeafMove(e, d, i)}
+                  onPointerMove={e => handleLeafMove(e, d)}
                   onPointerLeave={handleLeafLeave}
                   zoomScale={zoomScale}
                   labelLayout={labelLayout}
@@ -537,8 +547,8 @@ export function TreemapViz({
           );
         }}
       </Zoom>
-      {tooltip && (
-        <Tooltip x={tooltip.x} y={tooltip.y} node={tooltip.node} sizing={sizing} />
+      {tooltip && tooltipNode && (
+        <Tooltip x={tooltip.x} y={tooltip.y} node={tooltipNode} sizing={sizing} />
       )}
       {selectedLeaf && selectedPath !== undefined && (
         <FileDetailsCard

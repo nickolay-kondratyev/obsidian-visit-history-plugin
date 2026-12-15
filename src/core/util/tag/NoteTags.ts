@@ -18,9 +18,4 @@ export class NoteTags {
     }
     return unique;
   }
-
-  /** Same tags in the same order (exact spelling) — used to skip no-op heatmap refreshes. */
-  static sameList(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((tag, i) => tag === b[i]);
-  }
 }

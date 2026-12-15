@@ -545,7 +545,12 @@ declare global {
         getFileByPath(path: string): { stat: { mtime: number } } | null;
         getMarkdownFiles(): unknown[];
         process(file: unknown, fn: (data: string) => string): Promise<string>;
+        create(path: string, data: string): Promise<unknown>;
+        modify(file: unknown, data: string): Promise<void>;
+        append(file: unknown, data: string): Promise<void>;
+        delete(file: unknown): Promise<void>;
       };
+      fileManager: { renameFile(file: unknown, newPath: string): Promise<void> };
       metadataCache: {
         resolvedLinks: Record<string, Record<string, number> | undefined>;
         getFileCache(file: unknown): unknown;

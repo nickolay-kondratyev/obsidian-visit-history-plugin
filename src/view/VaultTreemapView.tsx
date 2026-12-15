@@ -5,10 +5,10 @@ import { buildVaultTree } from '../viewModel/buildVaultTree';
 import { PluginFactory } from "../core/init/PluginFactory";
 import { ObsidianFileOpener } from '../viewModel/FileOpener';
 import { FolderNoteRule } from '../viewModel/FolderNoteRule';
-import { NoteTags } from '../core/util/tag/NoteTags';
 import { AttentionTagRule } from '../viewModel/AttentionTagRule';
 import { HeatmapViewStateCodec } from '../viewModel/HeatmapViewState';
 import { AttentionMarkerRule } from '../viewModel/AttentionMarkerRule';
+import { HeatmapRefreshScheduler } from './HeatmapRefreshScheduler';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -24,12 +24,6 @@ export const CSS_CLASS_HEATMAP_ACTIVE = 'vault-heatmap-active';
 
 // ── ItemView ────────────────────────────────────────────────────────────────
 
-/** The metadataCache-derived file fields the rendered tree shows. */
-interface ShownFileMetadata {
-  readonly tags: readonly string[];
-  readonly isEmpty: boolean;
-}
-
 /**
  * Obsidian ItemView host for the vault heatmap visualization.
  *
@@ -38,18 +32,28 @@ interface ShownFileMetadata {
  * Responsibilities:
  * - Mounts/unmounts the React tree inside an Obsidian leaf panel.
  * - Builds the VaultNode tree from the plugin's visit tracking infrastructure.
- * - Re-renders on vault change events (create/delete/rename), on a tag or
- *   emptiness change (metadataCache 'changed' — after Obsidian re-parsed the
- *   file; vault 'modify' for files the cache never parses) and on an
- *   explicit refresh() (e.g. after modified times were restored from git).
+ * - Re-renders live on vault changes — create/delete/rename and content edits
+ *   (vault 'modify'; metadataCache 'changed' for tags/emptiness, which Obsidian
+ *   parses after the save) — debounced and deferred while hidden by
+ *   {@link HeatmapRefreshScheduler}; and on an explicit refresh() (e.g. after
+ *   modified times were restored from git). A refresh only re-renders App with
+ *   new data (same React key), so drill, zoom/pan, filters and open popovers stay.
  * - Follows folder notes: opening one drills the heatmap into its folder
  *   (setting-gated, see FolderNoteRule).
  */
 export class VaultTreemapView extends ItemView {
   private root: Root | null = null;
   private readonly pluginFactory: PluginFactory;
-  private refreshTimer: number | null = null;
-  private readonly REFRESH_DEBOUNCE_MS = 500;
+  private readonly refreshScheduler = new HeatmapRefreshScheduler(
+    () => void this.refresh().catch(console.error),
+    () => this.containerEl.isShown(),
+    window,
+  );
+  /**
+   * Bumped per refresh() call: a refresh whose vault read finishes after a
+   * NEWER one started does not render (it read an older vault snapshot).
+   */
+  private refreshGeneration = 0;
   /**
    * Vault folder the heatmap starts drilled into (from the file-tree context
    * menu), or undefined for the full vault. Persisted via getState so the
@@ -79,12 +83,6 @@ export class VaultTreemapView extends ItemView {
    * mis-triggers the guard because {@link isVaultLevel} is false there.
    */
   private atVaultRoot = true;
-  /**
-   * Tags + emptiness per file path as of the last tree build — a
-   * metadataCache 'changed' event refreshes only when either differs (most
-   * edits touch neither, so typing never rebuilds the tree).
-   */
-  private shownMetadataByPath = new Map<string, ShownFileMetadata>();
   /** App's "drill into folder" function; undefined until App mounts. */
   private followFolder: ((folderPath: string) => void) | undefined;
 
@@ -160,17 +158,16 @@ export class VaultTreemapView extends ItemView {
     this.root = createRoot(container);
     await this.refresh();
 
-    // Re-render on vault file changes (debounced to avoid excessive rebuilds
-    // during batch operations like template expansion or bulk renames).
-    this.registerEvent(this.app.vault.on('create', () => this.scheduleRefresh()));
-    this.registerEvent(this.app.vault.on('delete', () => this.scheduleRefresh()));
-    this.registerEvent(this.app.vault.on('rename', () => this.scheduleRefresh()));
-    this.registerEvent(this.app.metadataCache.on('changed', (file) => this.refreshIfShownMetadataChanged(file)));
-    // WHY modify too: metadataCache 'changed' never fires for canvas/raw
-    // Excalidraw, so a 0-byte one gaining content would stay hidden as empty.
-    this.registerEvent(this.app.vault.on('modify', (file) => {
-      if (file instanceof TFile) this.refreshIfShownMetadataChanged(file);
-    }));
+    // Live update on vault changes (debounced; deferred while hidden).
+    this.registerEvent(this.app.vault.on('create', () => this.refreshScheduler.onVaultChange('structure')));
+    this.registerEvent(this.app.vault.on('delete', () => this.refreshScheduler.onVaultChange('structure')));
+    this.registerEvent(this.app.vault.on('rename', () => this.refreshScheduler.onVaultChange('structure')));
+    // Size + modified time. Also the only signal for canvas/raw Excalidraw,
+    // which metadataCache never parses.
+    this.registerEvent(this.app.vault.on('modify', () => this.refreshScheduler.onVaultChange('content')));
+    // Tags + emptiness: Obsidian parses AFTER 'modify'; this re-arms the
+    // debounce so the refresh reads the parsed cache.
+    this.registerEvent(this.app.metadataCache.on('changed', () => this.refreshScheduler.onVaultChange('content')));
     // file-open also fires when switching to a tab of an already-open note.
     this.registerEvent(this.app.workspace.on('file-open', this.handleFileOpen));
   }
@@ -178,10 +175,7 @@ export class VaultTreemapView extends ItemView {
   async onClose(): Promise<void> {
     // WHY: opening a file from the heatmap closes this view (navigation); a
     // pending refresh would otherwise still walk the whole vault for nothing.
-    if (this.refreshTimer !== null) {
-      window.clearTimeout(this.refreshTimer);
-      this.refreshTimer = null;
-    }
+    this.refreshScheduler.cancel();
     this.root?.unmount();
     this.root = null;
   }
@@ -220,48 +214,27 @@ export class VaultTreemapView extends ItemView {
 
   // ── Private helpers ───────────────────────────────────────────────────
 
-  /**
-   * Schedules a debounced refresh. Multiple rapid vault events (e.g. batch
-   * rename, template expansion) are coalesced into a single refresh that
-   * fires after {@link REFRESH_DEBOUNCE_MS} ms of inactivity.
-   */
-  private scheduleRefresh(): void {
-    if (this.refreshTimer !== null) {
-      window.clearTimeout(this.refreshTimer);
-    }
-    this.refreshTimer = window.setTimeout(() => {
-      this.refreshTimer = null;
-      this.refresh().catch(console.error);
-    }, this.REFRESH_DEBOUNCE_MS);
-  }
-
-  private refreshIfShownMetadataChanged(file: TFile): void {
-    const shown = this.shownMetadataByPath.get(file.path);
-    // Unknown path: a new file — its 'create' event already refreshes.
-    if (shown === undefined) return;
-    const vaultUtil = this.pluginFactory.vaultUtil;
-    if (
-      shown.isEmpty !== vaultUtil.isEmpty(file) ||
-      !NoteTags.sameList(shown.tags, vaultUtil.getTags(file))
-    ) {
-      this.scheduleRefresh();
-    }
+  /** Obsidian calls this on resize — incl. when a hidden tab/sidebar is shown again. */
+  override onResize(): void {
+    this.refreshScheduler.onShown();
   }
 
   /** Re-reads the vault and re-renders (also called after restoring modified times from git). */
   async refresh(): Promise<void> {
+    if (!this.root) return; // not mounted (closed, or setState before onOpen)
+    const generation = ++this.refreshGeneration;
     const vaultUtil = this.pluginFactory.vaultUtil;
     // Single vault walk: visit stamps ride along on TrackedFile (LRU-cached
     // per doc id inside VisitHistoryServiceV3).
     const trackedFiles = await vaultUtil.getTrackedFiles();
     const data = buildVaultTree(vaultUtil.getName(), trackedFiles);
-    this.shownMetadataByPath = new Map(
-      trackedFiles.map(({file, tags, isEmpty}) => [file.path, {tags, isEmpty}]),
-    );
 
     const fileOpener = new ObsidianFileOpener(this.app);
     // Re-probed per refresh (one cheap stat): a vault can become a repo while open.
     const hasGitRepo = await this.pluginFactory.gitMtimeRestoreAction.hasGitRepo();
+    // WHY: live updates make overlapping refreshes common (scheduler +
+    // recorded sessions); the latest-started one must win.
+    if (generation !== this.refreshGeneration) return;
 
     this.root?.render(
       // key: remount App (fresh nav state) when setState changes the start

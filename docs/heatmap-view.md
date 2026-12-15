@@ -25,12 +25,45 @@ VaultTreemapView (Obsidian ItemView — the only obsidian import in view/)
   ├─ buildVaultTree(name, files)      TrackedFile[] → VaultNode tree
   └─ React root ← <App data fileOpener configStore
                         contentTermMatcher initialFolderPath>
-                                          re-rendered on vault
-                                          create/delete/rename (500 ms debounce)
-                                          and on every recorded visit session
-                                          (refreshOpenHeatmaps — VH writes are
-                                          invisible to the Vault API)
+                                          re-rendered live on vault changes
+                                          (HeatmapRefreshScheduler — see "Live
+                                          update") and on every recorded visit
+                                          session (refreshOpenHeatmaps — VH
+                                          writes are invisible to the Vault API)
 ```
+
+### Live update
+
+An open heatmap re-reads the vault by itself and keeps its view state.
+`VaultTreemapView` feeds vault events to the obsidian-free
+`HeatmapRefreshScheduler` (`view/HeatmapRefreshScheduler.ts`):
+
+- `create`/`delete`/`rename` (structure) → refresh after a 500 ms trailing
+  debounce. Covers external writes too (sync clients): Obsidian's file watcher
+  turns them into the same events.
+- vault `modify` and metadataCache `changed` (content: size, modified time,
+  tags, emptiness) → refresh after a 2 s trailing debounce, so saves while
+  typing do not walk the vault per save. `changed` arrives after `modify`
+  (Obsidian parses after the save) and re-arms the debounce, so the refresh
+  reads the parsed tags. A content change never postpones a pending
+  structural refresh.
+- A refresh that falls due while the view is hidden (`containerEl.isShown()`
+  false — background tab, collapsed sidebar) is skipped and remembered;
+  `onResize` (Obsidian calls it when the tab/sidebar is shown again) runs it.
+- Every vault change counts, wherever it is: a drilled-in view still
+  refreshes for files outside its folder. WHY-NOT a folder filter: at the
+  vault root (the common case) it saves nothing, and moves out of the folder
+  and the nearest-ancestor fallback make it easy to get wrong.
+
+Cost: one refresh = one vault walk + tree build; ~55 ms walk, ~70 ms incl.
+render for 10k notes on desktop (measured, e2e harness). A refresh only
+re-renders `App` with new `data` under the same React key, so drill
+(path-based nav), zoom/pan (`@visx/zoom` state in `TreemapViz`), filter terms,
+open header popovers and the touch selection (by path) survive; hover is
+tracked by path too, so a refresh under a resting pointer does not highlight
+another tile. Content filter terms re-scan on each refresh (`data` dep), so
+edits reach the content filter too (not e2e-covered). Guarded by
+`e2e/heatmapLiveUpdate.e2e.ts`.
 
 Folder targeting: the `file-menu` handler (`main.ts`) opens the view with
 `{ folderPath }` (the OPEN target) in its view state. View state
@@ -118,8 +151,8 @@ note IS empty; no cache entry yet → shown. Canvas/Excalidraw: only 0 bytes
 counts (accepted gap). Pure `EmptyFileHiding.apply` composes after the filter
 (before visit-time hiding), so stats/legend reflect it; when it hides every
 file in view, the empty state says so and offers "show empty files" (instead
-of the misleading "no filter match"). A metadataCache `changed` or vault
-`modify` event refreshes when a file's emptiness (or tags) changed.
+of the misleading "no filter match"). Emptiness updates live with every
+content refresh (see "Live update").
 
 `VaultNode` is a dual-purpose tree node: folders have `children`; leaves have
 `path`, `type` (`md`/`canvas`/`excalidraw`), `size`, the three timestamps,
@@ -294,8 +327,7 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
   fit + " …"; else the first tag cut with "…" if ≥ 2 chars of it stay; else
   hidden. Font `.leaf-node__tags` (9 px). Tags are read once per tree build
   (`VaultUtil.getTags` → `TrackedFile.tags` → `buildLeafNode` → `VaultNode.tags`);
-  the view refreshes on metadataCache `changed` only when a file's tags differ
-  from the last build (typing never rebuilds the tree).
+  tags update live with every content refresh (see "Live update").
 - Labels render inside a `scale(1 / zoom)` group (`TileLabelText`, one
   `<tspan>` per line) → constant on-screen font size at every zoom.
   NOT `<foreignObject>`: iOS WebKit misplaces it under transformed parents.

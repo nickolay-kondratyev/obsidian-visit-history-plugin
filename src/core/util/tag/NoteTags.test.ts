@@ -38,22 +38,4 @@ describe('NoteTags', () => {
       expect(result).toEqual([]);
     });
   });
-
-  describe('sameList', () => {
-    it('should be true for equal lists', () => {
-      expect(NoteTags.sameList(['#a', '#b'], ['#a', '#b'])).toBe(true);
-    });
-
-    it('should be false when the order differs', () => {
-      expect(NoteTags.sameList(['#a', '#b'], ['#b', '#a'])).toBe(false);
-    });
-
-    it('should be false when the spelling differs', () => {
-      expect(NoteTags.sameList(['#a'], ['#A'])).toBe(false);
-    });
-
-    it('should be false when the lengths differ', () => {
-      expect(NoteTags.sameList(['#a'], ['#a', '#b'])).toBe(false);
-    });
-  });
 });

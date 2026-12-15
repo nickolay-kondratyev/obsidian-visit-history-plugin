@@ -178,9 +178,9 @@ export function App({
     return () => {
       cancelled = true;
     };
-    // `data` IS a dep: vault refreshes (create/delete/RENAME) rebuild it, and
-    // a renamed matched file's stale OLD path must not linger in the set.
-    // File EDITS don't rebuild `data` — same accepted staleness as the tree.
+    // `data` IS a dep: every live vault refresh (create/delete/RENAME/edit)
+    // rebuilds it — a renamed matched file's stale OLD path must not linger in
+    // the set, and an edit may add/remove a term.
   }, [contentTermsKey, data, contentTermMatcher]);
 
   const treeFilter = useMemo<HeatmapTreeFilter>(

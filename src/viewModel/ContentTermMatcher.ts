@@ -25,8 +25,10 @@ export interface ContentTermMatcher {
  * A file whose read fails is logged once and treated as a NON-match —
  * one bad file must never break filtering ("malformed files never throw").
  *
- * No persistent index/cache: term changes are rare, discrete user actions
- * (see docs/tickets/content-match-performance.md for the large-vault plan).
+ * No persistent index/cache: each call re-reads every tracked file. It runs
+ * on a term change AND on every heatmap refresh while content terms are
+ * active (live update — incl. edits, debounced) — see
+ * docs/tickets/content-match-performance.md for the large-vault plan.
  */
 export class ContentTermMatcherDefault implements ContentTermMatcher {
   constructor(
