@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T19:13:30Z
 id: tid_303_e
 title: "Heatmap: attention donut larger and centered on the tile"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T19:08:00Z
-status_updated_iso: 2026-12-15T19:08:00Z
+status_updated_iso: 2026-12-15T19:13:30Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
