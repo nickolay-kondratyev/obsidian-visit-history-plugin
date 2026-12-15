@@ -37,6 +37,11 @@ npm run android:push-plugin  # rebuild + push plugin to the tablet, restart Obsi
 High-level docs live in [`docs/`](docs/README.md): architecture, VH on-disk
 format, heatmap view, e2e testing, Android tablet testing.
 
+## Workflow
+
+- Make every change in a git worktree on a new branch under `.worktree/`, never in the root checkout: the repo root is the live plugin folder of a dev Obsidian vault, which loads the root `main.js`.
+- When done, from the root checkout: merge into `master`, then run `npm run build` (root `main.js` must match `master`).
+
 ## Architecture
 
 ```
