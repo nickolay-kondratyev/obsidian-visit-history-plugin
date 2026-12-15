@@ -2,6 +2,7 @@ import { useMemo, type MouseEvent, type PointerEvent } from 'react';
 import type { HierarchyRectangularNode } from 'd3-hierarchy';
 import { leafFieldAgo, leafFill, leafOpacity } from '../utils';
 import { TileLabelText } from './TileLabelText';
+import { AttentionMarker } from './AttentionMarker';
 import type { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
 import type { ColorMode, GradientKey, HeatField } from '../constants';
 import type { VaultNode } from '../../core/data/VaultNode';
@@ -11,6 +12,8 @@ interface LeafNodeProps {
   hovered: boolean;
   /** Selected by a touch tap (its details card is open). */
   selected: boolean;
+  /** The note carries an attention tag → orange donut in the tile's top-right corner. */
+  attentionMarked: boolean;
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
@@ -41,6 +44,7 @@ export function LeafNode({
   d,
   hovered,
   selected,
+  attentionMarked,
   colorMode,
   gradKey,
   field,
@@ -64,8 +68,8 @@ export function LeafNode({
   // Memoized so pan frames and hover re-renders skip re-fitting; only a zoom
   // change (new on-screen size) re-fits.
   const labels = useMemo(
-    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo, tags),
-    [labelLayout, lw, lh, zoomScale, name, fieldAgo, tags],
+    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo, tags, attentionMarked),
+    [labelLayout, lw, lh, zoomScale, name, fieldAgo, tags, attentionMarked],
   );
 
   return (
@@ -99,6 +103,7 @@ export function LeafNode({
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="leaf-node__field-ago" />
       )}
+      {labels?.marker && <AttentionMarker spot={labels.marker} zoomScale={zoomScale} />}
     </svg>
   );
 }

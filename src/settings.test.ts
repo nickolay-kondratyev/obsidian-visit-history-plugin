@@ -9,6 +9,7 @@ import {
   SettingsSanitizer,
 } from './settings';
 import { DEFAULT_HEATMAP_CONFIG } from './viewModel/heatmapConfig';
+import { DEFAULT_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
 
 describe('IdleTimeoutSeconds', () => {
   describe('isValid', () => {
@@ -212,6 +213,46 @@ describe('SettingsSanitizer', () => {
       const settings = SettingsSanitizer.sanitize({ heatmapFollowsFolderNotes: 'no' });
       // THEN the default applies
       expect(settings.heatmapFollowsFolderNotes).toBe(DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES);
+    });
+
+    it('should default the attention tags when the key is missing (older data.json)', () => {
+      // GIVEN persisted data without the key
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ idleTimeoutSeconds: 600 });
+      // THEN the defaults apply
+      expect(settings.attentionTags).toEqual(DEFAULT_ATTENTION_TAGS);
+    });
+
+    it('should fall back to the default attention tags for a non-array value', () => {
+      // GIVEN a corrupt value (hand-edited data.json)
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ attentionTags: '#decision' });
+      // THEN the defaults apply
+      expect(settings.attentionTags).toEqual(DEFAULT_ATTENTION_TAGS);
+    });
+
+    it('should keep an empty attention-tag list (user turned the marker off)', () => {
+      // GIVEN the user cleared the field
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ attentionTags: [] });
+      // THEN it stays empty
+      expect(settings.attentionTags).toEqual([]);
+    });
+
+    it('should split a persisted entry holding several tags, like the settings text field', () => {
+      // GIVEN a hand-edited entry with two space-separated tags
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ attentionTags: ['decision action'] });
+      // THEN each tag stands alone
+      expect(settings.attentionTags).toEqual(['#decision', '#action']);
+    });
+
+    it('should normalize persisted attention tags and drop non-strings', () => {
+      // GIVEN hand-edited tags: missing '#', padding, ci-duplicate, a number
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ attentionTags: [' todo', 42, '#Todo', '#review'] });
+      // THEN the canonical list remains
+      expect(settings.attentionTags).toEqual(['#todo', '#review']);
     });
 
     it('should apply the default heatmap config when missing (pre-heatmap data.json)', () => {

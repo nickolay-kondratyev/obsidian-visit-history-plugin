@@ -24,6 +24,12 @@ export interface ConfigProvider {
    * opened. Read live per open-file event (settings-tab toggle applies at once).
    */
   isHeatmapFollowingFolderNotes(): boolean;
+
+  /**
+   * Note tags that put the attention marker on a heatmap file tile (canonical,
+   * `#`-prefixed). Read per heatmap refresh; a settings change refreshes open heatmaps.
+   */
+  getAttentionTags(): readonly string[];
 }
 
 /**
@@ -35,6 +41,7 @@ export interface ConfigSettingsHost {
     readonly idleTimeoutSeconds: number;
     readonly minFocusSecondsToRecord: number;
     readonly heatmapFollowsFolderNotes: boolean;
+    readonly attentionTags: readonly string[];
   };
 }
 
@@ -71,5 +78,9 @@ export class ConfigProviderDefault implements ConfigProvider {
 
   isHeatmapFollowingFolderNotes(): boolean {
     return this.host.settings.heatmapFollowsFolderNotes;
+  }
+
+  getAttentionTags(): readonly string[] {
+    return this.host.settings.attentionTags;
   }
 }

@@ -37,6 +37,14 @@ export interface LabelLine {
   readonly baselinePx: number;
 }
 
+/** The attention marker (donut) circle in ON-SCREEN px relative to the tile's top-left corner. */
+export interface MarkerSpot {
+  readonly cxPx: number;
+  readonly cyPx: number;
+  /** Ring centerline radius; the ring's stroke width lives in styles.css. */
+  readonly rPx: number;
+}
+
 export interface TileLabels {
   /** Title lines, left-aligned from the top; empty when no name fits. */
   readonly title: readonly LabelLine[];
@@ -44,9 +52,11 @@ export interface TileLabels {
   readonly corner: LabelLine | undefined;
   /** File tiles only: one tag line right under the title, when it fits. */
   readonly tags: LabelLine | undefined;
+  /** File tiles only: the top-right attention marker, when asked for and the tile is big enough. */
+  readonly marker: MarkerSpot | undefined;
 }
 
-const NO_LABELS: TileLabels = { title: [], corner: undefined, tags: undefined };
+const NO_LABELS: TileLabels = { title: [], corner: undefined, tags: undefined, marker: undefined };
 const NO_TAGS: readonly string[] = [];
 
 /** Inset of tile labels from the tile edges. */
@@ -65,6 +75,16 @@ const FOLDER_LABEL_MIN_HEIGHT_PX = 14;
 const TOP_FOLDER_BASELINE_PX = 14;
 const FOLDER_BASELINE_PX = 12;
 const TOP_FOLDER_DEPTH = 1;
+/** Ring centerline radius of the attention marker. */
+const MARKER_RADIUS_PX = 5;
+/**
+ * Square the marker occupies in the tile's top-right corner: ring + its
+ * outline halo (styles.css stroke widths) + breathing room. Title and tag
+ * lines give up this width so text never runs under the ring.
+ */
+const MARKER_BOX_PX = 18;
+/** A tile shows the marker only when its on-screen rect fits the box plus padding on both axes. */
+const MARKER_MIN_TILE_PX = MARKER_BOX_PX + 2 * LABEL_PAD_PX;
 
 /**
  * Decides which treemap labels show and where, from each tile's ON-SCREEN
@@ -75,7 +95,9 @@ const TOP_FOLDER_DEPTH = 1;
  * one line) and end in "…" when cut; a shown corner label reserves its own
  * bottom line, so the title never overlaps it. A file tile's tags take ONE
  * smaller line right under the title — only in height the title left unused
- * (the name keeps priority), never over the corner band. Folder headers are one line
+ * (the name keeps priority), never over the corner band. An attention marker
+ * (file tiles) sits in the top-right corner; title + tag lines then give up its
+ * width. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */
 export class TileLabelLayout {
@@ -97,20 +119,24 @@ export class TileLabelLayout {
     this.titleMinWidthPx = fonts.tile.fontSizePx * TITLE_MIN_WIDTH_EM;
   }
 
-  /** File tile: wrapped name + optional tag line + optional corner label (e.g. "3d ago"). */
+  /**
+   * File tile: wrapped name + optional tag line + optional corner label (e.g.
+   * "3d ago") + the attention marker when `withMarker` and the tile fits it.
+   */
   leafLabels(
     tile: TileSize,
     zoomScale: number,
     name: string,
     cornerText: string | undefined,
     tags: readonly string[] = NO_TAGS,
+    withMarker = false,
   ): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags);
+    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, withMarker);
   }
 
   /** Collapsed dense folder tile: single-line name + file-count corner label. */
   collapsedFolderLabels(tile: TileSize, zoomScale: number, name: string, countLabel: string): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, countLabel, 1, NO_TAGS);
+    return this.tileLabels(tile, zoomScale, name, countLabel, 1, NO_TAGS, false);
   }
 
   /** Folder header: single line, `undefined` when the rect is too small for it. */
@@ -130,19 +156,24 @@ export class TileLabelLayout {
     cornerText: string | undefined,
     maxTitleLines: number,
     tags: readonly string[],
+    withMarker: boolean,
   ): TileLabels {
     const width = tile.width * zoomScale;
     const height = tile.height * zoomScale;
+    const marker = withMarker ? this.markerSpot(width, height) : undefined;
     // Cheap early exit — most tiles of a big vault are slivers at zoom 1.
-    if (height < LABEL_PAD_PX + this.lineHeightPx) return NO_LABELS;
+    if (height < LABEL_PAD_PX + this.lineHeightPx) return marker ? { ...NO_LABELS, marker } : NO_LABELS;
 
     const corner = this.cornerLine(width, height, cornerText);
     // Title line i occupies [pad + i·lh, pad + (i+1)·lh]; a corner label keeps
     // its own bottom band [height − pad − lh, height − pad] free.
     const titleBottom = corner ? height - LABEL_PAD_PX - this.lineHeightPx : height;
     const lineCount = Math.min(maxTitleLines, Math.floor((titleBottom - LABEL_PAD_PX) / this.lineHeightPx));
-    const lines = width > this.titleMinWidthPx
-      ? this.tileFitter.fitLines(title, width - 2 * LABEL_PAD_PX, lineCount)
+    // The marker's box is not title space: the min-width guard applies to what is left.
+    const titleAreaWidth = width - (marker ? MARKER_BOX_PX : 0);
+    const textWidth = titleAreaWidth - 2 * LABEL_PAD_PX;
+    const lines = titleAreaWidth > this.titleMinWidthPx
+      ? this.tileFitter.fitLines(title, textWidth, lineCount)
       : [];
     return {
       title: lines.map((text, i) => ({
@@ -151,15 +182,23 @@ export class TileLabelLayout {
         baselinePx: LABEL_PAD_PX + this.fonts.tile.fontSizePx + i * this.lineHeightPx,
       })),
       corner,
-      tags: lines.length > 0 ? this.tagLine(width, titleBottom, lines.length, tags) : undefined,
+      tags: lines.length > 0 ? this.tagLine(textWidth, titleBottom, lines.length, tags) : undefined,
+      marker,
     };
   }
 
-  /** The tag line in the band right under `titleLineCount` title lines, if it fits above `bottomPx`. */
-  private tagLine(width: number, bottomPx: number, titleLineCount: number, tags: readonly string[]): LabelLine | undefined {
+  /** Top-right corner, when the on-screen tile fits the marker box on both axes. */
+  private markerSpot(width: number, height: number): MarkerSpot | undefined {
+    if (width < MARKER_MIN_TILE_PX || height < MARKER_MIN_TILE_PX) return undefined;
+    const half = MARKER_BOX_PX / 2;
+    return { cxPx: width - LABEL_PAD_PX - half, cyPx: LABEL_PAD_PX + half, rPx: MARKER_RADIUS_PX };
+  }
+
+  /** The tag line (at most `textWidth` wide) right under `titleLineCount` title lines, if it fits above `bottomPx`. */
+  private tagLine(textWidth: number, bottomPx: number, titleLineCount: number, tags: readonly string[]): LabelLine | undefined {
     const topPx = LABEL_PAD_PX + titleLineCount * this.lineHeightPx;
     if (tags.length === 0 || topPx + this.tagLineHeightPx > bottomPx) return undefined;
-    const text = this.tagFitter.fit(tags, width - 2 * LABEL_PAD_PX);
+    const text = this.tagFitter.fit(tags, textWidth);
     if (text === undefined) return undefined;
     return { text, xPx: LABEL_PAD_PX, baselinePx: topPx + this.fonts.tileTags.fontSizePx };
   }

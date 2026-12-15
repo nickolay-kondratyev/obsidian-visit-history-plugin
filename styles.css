@@ -911,17 +911,23 @@ body.theme-light .vault-heatmap-view {
   transition: fill 0.12s;
 }
 
+/* Folder headers outrank the file names inside them: heavier weight + full or
+   muted (never faint) text color; top level biggest. Font size, weight and
+   letter-spacing are read by CanvasLabelFontProbe, so fitting stays exact.
+   The header strip height (TreemapViz paddingTop 20/16) and baselines
+   (TileLabelLayout 14/12) bound the sizes: keep the text inside the strip. */
 .vault-heatmap-view .folder-node__label {
   font-family: var(--font-monospace);
-  font-size: 9px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  fill: var(--vt-text-mut);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  fill: var(--vt-text-dim);
 }
 
 .vault-heatmap-view .folder-node__label--top {
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--vt-text);
 }
 
 /* Leaf label: white with a dark halo (paint-order) — readable over ANY cell
@@ -936,6 +942,28 @@ body.theme-light .vault-heatmap-view {
   stroke: rgba(0, 0, 0, 0.4);
   stroke-width: 2px;
   stroke-linejoin: round;
+}
+
+/* Attention marker (AttentionMarker.tsx): an orange donut — ring only, no
+   fill — over a wider dark halo ring, so it reads on any tile fill (incl. orange
+   heat colors) in light + dark themes. Outer extent (radius 5 + halo 6/2 = 8)
+   must stay inside TileLabelLayout's MARKER_BOX_PX (18). */
+.vault-heatmap-view .leaf-node__attention-marker {
+  pointer-events: none;
+}
+
+.vault-heatmap-view .leaf-node__attention-marker circle {
+  fill: none;
+}
+
+.vault-heatmap-view .leaf-node__attention-marker-halo {
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 6px;
+}
+
+.vault-heatmap-view .leaf-node__attention-marker-ring {
+  stroke: var(--color-orange);
+  stroke-width: 3px;
 }
 
 /* Tag line under a file name — smaller + dimmer than the name (font size is
@@ -974,6 +1002,15 @@ body.theme-light .vault-heatmap-view {
 
 .vault-heatmap-view .collapsed-folder-node__count {
   fill: rgba(255, 255, 255, 0.62);
+}
+
+/* Collapsed folder NAME: brighter fill + heavier halo than a file name, so it
+   reads as a folder header. Only paint changes — the font must stay identical to
+   .leaf-node__label, whose measured widths fit this title. */
+.vault-heatmap-view .collapsed-folder-node .leaf-node__label:not(.collapsed-folder-node__count) {
+  fill: #ffffff;
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 2.5px;
 }
 
 /* ── Tooltip ────────────────────────────────────────────── */

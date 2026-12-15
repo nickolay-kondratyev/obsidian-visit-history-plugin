@@ -1,4 +1,5 @@
 import { HeatmapConfig, HeatmapConfigSanitizer } from './viewModel/heatmapConfig';
+import { AttentionTagRule, DEFAULT_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
 
 /**
  * Seconds without any user interaction before the focused document's V3
@@ -54,13 +55,18 @@ export const DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES = true;
 
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,
-// heatmap follows folder notes) and
+// heatmap follows folder notes, attention tags) and
 // the heatmap view's config panel (heatmap — persisted through
 // HeatmapConfigStore).
 export interface VisitHistoryPluginSettings {
   idleTimeoutSeconds: number;
   minFocusSecondsToRecord: number;
   heatmapFollowsFolderNotes: boolean;
+  /**
+   * Heatmap file tiles whose note carries any of these tags get the orange
+   * attention marker (AttentionTagRule). Canonical: `#`-prefixed, ci-deduped.
+   */
+  attentionTags: string[];
   heatmap: HeatmapConfig;
 }
 
@@ -80,6 +86,7 @@ export class SettingsSanitizer {
       heatmapFollowsFolderNotes: typeof raw.heatmapFollowsFolderNotes === 'boolean'
         ? raw.heatmapFollowsFolderNotes
         : DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
+      attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags),
       heatmap: HeatmapConfigSanitizer.sanitize(raw.heatmap),
     };
   }
@@ -88,6 +95,18 @@ export class SettingsSanitizer {
     return typeof value === 'number' && IdleTimeoutSeconds.isValid(value)
       ? value
       : DEFAULT_IDLE_TIMEOUT_SECONDS;
+  }
+
+  /**
+   * A non-array falls back to the defaults; non-string entries are dropped; an
+   * empty list is kept (marker off). Entries are split like the settings text
+   * field (a hand-edited "decision action" is two tags — a tag never holds a
+   * space), so a stored list always round-trips through that field unchanged.
+   */
+  private static sanitizeAttentionTags(value: unknown): string[] {
+    if (!Array.isArray(value)) return [...DEFAULT_ATTENTION_TAGS];
+    const entries = value.filter((tag): tag is string => typeof tag === 'string');
+    return AttentionTagRule.parse(AttentionTagRule.format(entries));
   }
 
   private static sanitizeMinFocusSecondsToRecord(value: unknown): number {

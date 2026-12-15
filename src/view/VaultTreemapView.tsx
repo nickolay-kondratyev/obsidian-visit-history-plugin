@@ -6,6 +6,7 @@ import { PluginFactory } from "../core/init/PluginFactory";
 import { ObsidianFileOpener } from '../viewModel/FileOpener';
 import { FolderNoteRule } from '../viewModel/FolderNoteRule';
 import { NoteTags } from '../core/util/tag/NoteTags';
+import { AttentionTagRule } from '../viewModel/AttentionTagRule';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -229,6 +230,7 @@ export class VaultTreemapView extends ItemView {
         onAtVaultRootChange={this.handleAtVaultRootChange}
         onRestoreModifiedTimesFromGit={hasGitRepo ? this.handleRestoreFromGit : undefined}
         registerFollowFolder={this.registerFollowFolder}
+        attentionTagRule={new AttentionTagRule(this.pluginFactory.configProvider.getAttentionTags())}
       />,
     );
   }

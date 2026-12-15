@@ -7,11 +7,12 @@ type MutableHost = ConfigSettingsHost & {
     idleTimeoutSeconds: number;
     minFocusSecondsToRecord: number;
     heatmapFollowsFolderNotes: boolean;
+    attentionTags: string[];
   };
 };
 
 function makeHost(idleTimeoutSeconds: number, minFocusSecondsToRecord = 2): MutableHost {
-  return { settings: { idleTimeoutSeconds, minFocusSecondsToRecord, heatmapFollowsFolderNotes: true } };
+  return { settings: { idleTimeoutSeconds, minFocusSecondsToRecord, heatmapFollowsFolderNotes: true, attentionTags: ['#decision'] } };
 }
 
 describe(ConfigProviderDefault.name, () => {
@@ -87,6 +88,16 @@ describe(ConfigProviderDefault.name, () => {
       const provider = new ConfigProviderDefault(host, {});
       host.settings.heatmapFollowsFolderNotes = false;
       expect(provider.isHeatmapFollowingFolderNotes()).toBe(false);
+    });
+  });
+
+  describe('getAttentionTags', () => {
+    // Live-read: a settings-tab edit applies to the next heatmap render.
+    it('should reflect a live settings change', () => {
+      const host = makeHost(180);
+      const provider = new ConfigProviderDefault(host, {});
+      host.settings.attentionTags = ['#todo'];
+      expect(provider.getAttentionTags()).toEqual(['#todo']);
     });
   });
 });

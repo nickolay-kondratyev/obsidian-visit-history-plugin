@@ -1,0 +1,141 @@
+// Heatmap attention marker: a note tagged with a configured attention tag
+// (default #decision / #action) gets an orange donut on its tile; an untagged
+// note does not. Editing the tags in Settings → Visit History re-renders the
+// open heatmap without reopening it. Screenshots (dark + light theme, plus the
+// settings row) go to the git-ignored .out/ for human review; placement and
+// sizing rules are unit-tested in TileLabelLayout / AttentionTagRule.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PLUGIN_ID, VIEW_TYPE_HEATMAP } from './constants';
+import { HIGH_IDLE_SECONDS } from './harnessFixture';
+import { ObsidianHarness, type SeedFile } from './obsidianHarness';
+
+const ROOT_FOLDER = 'attention';
+// run-e2e.sh cd's to the repo root before invoking Playwright, so cwd IS the repo root.
+const SCREENSHOT_DIR = join(process.cwd(), '.out');
+const SCREENSHOT_DARK = join(SCREENSHOT_DIR, 'heatmap-attention-marker-dark.png');
+const SCREENSHOT_LIGHT = join(SCREENSHOT_DIR, 'heatmap-attention-marker-light.png');
+const SCREENSHOT_SETTING = join(SCREENSHOT_DIR, 'settings-attention-tags.png');
+const VIEWPORT = { width: 1280, height: 800 } as const;
+/** Must match VisitHistorySettingTab.ATTENTION_TAGS_NAME. */
+const SETTING_NAME = 'Heatmap attention tags';
+
+const DECISION_NOTE_PATH = `${ROOT_FOLDER}/Decision log.md`;
+const PLAIN_NOTE_PATH = `${ROOT_FOLDER}/Plain note.md`;
+const BIG_BYTES = 20_000;
+const SMALL_BYTES_STEP = 700;
+/** Spreads modified times so the screenshots show the marker over the whole heat gradient. */
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const AGE_STEP_DAYS = 3;
+
+function note(frontmatterTags: readonly string[], inline: string, bytes: number): string {
+  const frontmatter = frontmatterTags.length > 0
+    ? `---\ntags:\n${frontmatterTags.map((t) => `  - ${t}`).join('\n')}\n---\n`
+    : '';
+  return `${frontmatter}${inline}\n${'x'.repeat(bytes)}\n`;
+}
+
+function seedFiles(): SeedFile[] {
+  const files: SeedFile[] = [
+    { path: DECISION_NOTE_PATH, content: note(['decision'], '', BIG_BYTES) },
+    // #idea is NOT an attention tag by default — the live-settings test adds it.
+    { path: PLAIN_NOTE_PATH, content: note(['idea'], '', BIG_BYTES) },
+  ];
+  // Mixed small tiles for the screenshots: inline + case-different attention tags.
+  for (let i = 0; i < 24; i++) {
+    const inline = i % 4 === 0 ? 'Next step #Action' : i % 5 === 0 ? 'Chose B #decision' : '';
+    files.push({
+      path: `${ROOT_FOLDER}/Note ${i}.md`,
+      content: note([], inline, SMALL_BYTES_STEP * ((i % 8) + 1)),
+      mtimeMs: Date.now() - i * AGE_STEP_DAYS * MS_PER_DAY,
+    });
+  }
+  return files;
+}
+
+/** Swaps Obsidian's body theme class (the harness boots in light) — enough for theme-var-driven CSS. */
+async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
+  await page.evaluate((t) => {
+    document.body.classList.remove('theme-dark', 'theme-light');
+    document.body.classList.add(`theme-${t}`);
+  }, theme);
+}
+
+test.describe('heatmap attention marker', () => {
+  let h: ObsidianHarness | undefined;
+
+  // GIVEN the heatmap opened on a folder with a #decision note and an untagged-for-attention note.
+  test.beforeEach(async () => {
+    h = await ObsidianHarness.launch({
+      idleTimeoutSeconds: HIGH_IDLE_SECONDS,
+      minFocusSecondsToRecord: 0,
+      seedFiles: seedFiles(),
+    });
+    await h.trustVaultAuthor();
+    await h.waitForMarkdownIndexed();
+    await h.page.evaluate(() => {
+      window.app.workspace.leftSplit.collapse();
+      window.app.workspace.rightSplit.collapse();
+    });
+    await h.page.setViewportSize(VIEWPORT);
+    await h.page.evaluate(
+      async ([viewType, folderPath, pluginId]) => {
+        if (!window.app.plugins.plugins[pluginId]) throw new Error('plugin not loaded');
+        await window.app.workspace.getLeaf(true).setViewState({ type: viewType, active: true, state: { folderPath } });
+      },
+      [VIEW_TYPE_HEATMAP, ROOT_FOLDER, PLUGIN_ID] as const,
+    );
+    await h.waitForActiveViewType(VIEW_TYPE_HEATMAP);
+    mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  });
+
+  test.afterEach(async () => {
+    if (h) await h.close();
+    h = undefined;
+  });
+
+  function page(): Page {
+    if (!h) throw new Error('harness accessed outside a test (beforeEach did not run)');
+    return h.page;
+  }
+
+  function markerOn(path: string): Locator {
+    return page().locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-marker]`);
+  }
+
+  test('should show the donut on a #decision tile (screenshots dark + light in .out/)', async () => {
+    // THEN the #decision note's tile carries the marker
+    await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(1);
+
+    await setTheme(page(), 'dark');
+    await page().screenshot({ path: SCREENSHOT_DARK });
+    await setTheme(page(), 'light');
+    await page().screenshot({ path: SCREENSHOT_LIGHT });
+  });
+
+  test('should not show the donut on a tile without an attention tag', async () => {
+    // GIVEN the heatmap has rendered its markers
+    await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(1);
+    // THEN the plain note's tile has none
+    await expect(markerOn(PLAIN_NOTE_PATH)).toHaveCount(0);
+  });
+
+  test('should re-render the open heatmap when the attention tags are edited in Settings', async () => {
+    await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(1);
+
+    // WHEN the user replaces the tags with "idea" in Settings → Visit History
+    await page().evaluate((pluginId) => {
+      window.app.setting.open();
+      window.app.setting.openTabById(pluginId);
+    }, PLUGIN_ID);
+    const input = page().locator('.setting-item', { hasText: SETTING_NAME }).locator('input');
+    await input.fill('idea');
+    await page().screenshot({ path: SCREENSHOT_SETTING });
+    await page().evaluate(() => window.app.setting.close());
+
+    // THEN the marker moves to the #idea note
+    await expect(markerOn(PLAIN_NOTE_PATH)).toHaveCount(1);
+    await expect(markerOn(DECISION_NOTE_PATH)).toHaveCount(0);
+  });
+});

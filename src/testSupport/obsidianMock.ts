@@ -32,6 +32,14 @@ export function normalizePath(path: string): string {
 }
 
 /**
+ * Synchronous stand-in for Obsidian's debounce: calls through immediately, so
+ * tests observe the debounced effect without timers.
+ */
+export function debounce<T extends unknown[]>(cb: (...args: T) => unknown): (...args: T) => void {
+  return (...args: T) => { cb(...args); };
+}
+
+/**
  * Mirrors Obsidian's getAllTags: frontmatter `tags` (string or list, `#` added)
  * then inline tags, duplicates kept (callers dedupe).
  */

@@ -4,6 +4,7 @@ import type {
   SettingDefinitionControl,
   SettingDefinitionGroup,
   SettingNumberControl,
+  SettingTextControl,
   SettingToggleControl,
 } from 'obsidian';
 import { VisitHistorySettingTab } from './VisitHistorySettingTab';
@@ -33,9 +34,11 @@ function buildTab(): VisitHistorySettingTab {
 
 /** A plugin fake that records how many times saveSettings() ran. */
 interface SpyPlugin {
-  settings: { idleTimeoutSeconds: number };
+  settings: { idleTimeoutSeconds: number; attentionTags: string[] };
   saveCount: number;
+  refreshCount: number;
   saveSettings: () => Promise<void>;
+  refreshOpenHeatmaps: () => void;
 }
 
 /**
@@ -44,11 +47,15 @@ interface SpyPlugin {
  */
 function buildTabWithSpyPlugin(): { tab: VisitHistorySettingTab; plugin: SpyPlugin } {
   const plugin: SpyPlugin = {
-    settings: { idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS },
+    settings: { idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS, attentionTags: ['#decision'] },
     saveCount: 0,
+    refreshCount: 0,
     saveSettings(): Promise<void> {
       this.saveCount += 1;
       return Promise.resolve();
+    },
+    refreshOpenHeatmaps(): void {
+      this.refreshCount += 1;
     },
   };
   const tab = new VisitHistorySettingTab(
@@ -75,8 +82,13 @@ function followFolderNotesControl(): SettingToggleControl {
   return definition.control as SettingToggleControl;
 }
 
+function attentionTagsControl(): SettingTextControl {
+  const definition = buildTab().getSettingDefinitions()[3] as SettingDefinitionControl;
+  return definition.control as SettingTextControl;
+}
+
 function backfillGroup(): SettingDefinitionGroup {
-  return buildTab().getSettingDefinitions()[3] as SettingDefinitionGroup;
+  return buildTab().getSettingDefinitions()[4] as SettingDefinitionGroup;
 }
 
 describe('VisitHistorySettingTab', () => {
@@ -193,6 +205,18 @@ describe('VisitHistorySettingTab', () => {
       expect(followFolderNotesControl().defaultValue).toBe(DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES);
     });
 
+    it('should expose the attention-tags control as a text input', () => {
+      expect(attentionTagsControl().type).toBe('text');
+    });
+
+    it('should bind the attention-tags control to the persisted settings key', () => {
+      expect(attentionTagsControl().key).toBe('attentionTags');
+    });
+
+    it('should default the attention-tags control to the shared defaults as text', () => {
+      expect(attentionTagsControl().defaultValue).toBe('#decision, #action');
+    });
+
     it('should group the backfill action under its heading', () => {
       // GIVEN the declarative definitions
       // WHEN reading the group heading
@@ -226,6 +250,59 @@ describe('VisitHistorySettingTab', () => {
       await tab.setControlValue('idleTimeoutSeconds', 42);
       // THEN the plugin's save path runs exactly once
       expect(plugin.saveCount).toBe(1);
+    });
+  });
+
+  describe('attention tags as text', () => {
+    it('should read the stored list as comma-separated text', () => {
+      // GIVEN stored tags ['#decision']
+      const { tab } = buildTabWithSpyPlugin();
+      // WHEN Obsidian reads the control value
+      // THEN it gets text
+      expect(tab.getControlValue('attentionTags')).toBe('#decision');
+    });
+
+    it('should read other keys straight from the settings', () => {
+      const { tab } = buildTabWithSpyPlugin();
+
+      expect(tab.getControlValue('idleTimeoutSeconds')).toBe(DEFAULT_IDLE_TIMEOUT_SECONDS);
+    });
+
+    it('should store typed text as the normalized tag list', async () => {
+      // GIVEN a tab over a plugin with recordable save
+      const { tab, plugin } = buildTabWithSpyPlugin();
+      // WHEN the user types tags without '#' and with a duplicate
+      await tab.setControlValue('attentionTags', 'todo, #Review review');
+      // THEN the canonical list is stored
+      expect(plugin.settings.attentionTags).toEqual(['#todo', '#Review']);
+    });
+
+    it('should read back the typed text while it still means the stored list', async () => {
+      // GIVEN the user typed a trailing separator (mid-typing a second tag)
+      const { tab } = buildTabWithSpyPlugin();
+      await tab.setControlValue('attentionTags', '#decision, ');
+      // WHEN Obsidian re-reads the control value
+      // THEN the typed text comes back unchanged (the separator is not eaten)
+      expect(tab.getControlValue('attentionTags')).toBe('#decision, ');
+    });
+
+    it('should read the canonical text when the stored list changed elsewhere', async () => {
+      // GIVEN typed text, then the stored list replaced outside the field
+      const { tab, plugin } = buildTabWithSpyPlugin();
+      await tab.setControlValue('attentionTags', 'todo,');
+      plugin.settings.attentionTags = ['#action'];
+      // WHEN Obsidian re-reads the control value
+      // THEN it reflects the stored list
+      expect(tab.getControlValue('attentionTags')).toBe('#action');
+    });
+
+    it('should re-render open heatmaps after a change', async () => {
+      // GIVEN a tab over a plugin with recordable refresh (debounce is synchronous in tests)
+      const { tab, plugin } = buildTabWithSpyPlugin();
+      // WHEN the tags change
+      await tab.setControlValue('attentionTags', '#todo');
+      // THEN open heatmaps are refreshed
+      expect(plugin.refreshCount).toBe(1);
     });
   });
 });
