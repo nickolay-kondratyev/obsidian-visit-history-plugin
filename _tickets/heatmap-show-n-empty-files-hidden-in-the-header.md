@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T20:36:07Z
 id: tid_320_e
 title: "Heatmap: show \"N empty files hidden\" in the header"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T20:30:42Z
-status_updated_iso: 2026-12-15T20:30:42Z
+status_updated_iso: 2026-12-15T20:36:07Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
