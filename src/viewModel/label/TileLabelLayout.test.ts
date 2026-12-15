@@ -309,10 +309,38 @@ describe('TileLabelLayout', () => {
         expect(titleTexts(labels)).toEqual([NAME_84PX]);
       });
 
-      it('should never place a marker on a collapsed folder tile', () => {
+      it('should place no marker on a collapsed folder tile without marks', () => {
         const labels = layout.collapsedFolderLabels({ width: 100, height: 60 }, ZOOM_1, 'dir', '12');
 
         expect(labels.marker).toBeUndefined();
+      });
+
+      it('should place a collapsed folder tile\'s marker exactly like a file tile\'s', () => {
+        const tile = { width: 100, height: 60 };
+
+        const folderLabels = layout.collapsedFolderLabels(tile, ZOOM_1, 'dir', '12', SQUARE_AND_OUTER);
+
+        expect(folderLabels.marker).toEqual(layout.leafLabels(tile, ZOOM_1, 'a.md', undefined, [], SQUARE_AND_OUTER).marker);
+      });
+
+      it('should center the outer ring on a collapsed folder tile', () => {
+        const labels = layout.collapsedFolderLabels({ width: 100, height: 60 }, ZOOM_1, 'dir', '12', WITH_MARKER);
+
+        expect([labels.marker?.outer?.cxPx, labels.marker?.outer?.cyPx]).toEqual([50, 30]);
+      });
+
+      it('should hide the marker on a collapsed folder tile too small for it', () => {
+        const labels = layout.collapsedFolderLabels({ width: 100, height: 25 }, ZOOM_1, 'dir', '12', WITH_MARKER);
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should keep the collapsed folder name and count next to its marker', () => {
+        const labels = layout.collapsedFolderLabels({ width: 200, height: 100 }, ZOOM_1, 'notes', '12 files', WITH_MARKER);
+
+        // Precondition: the marker IS shown, else this would pass without testing anything.
+        expect(labels.marker).toBeDefined();
+        expect([titleTexts(labels), labels.corner?.text]).toEqual([['notes'], '12 files']);
       });
 
       it('should place only the inner ring for an inner-only match', () => {

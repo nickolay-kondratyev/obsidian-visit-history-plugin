@@ -1,6 +1,6 @@
 import type { AttentionTagRule } from './AttentionTagRule';
 
-/** Which attention marks a file tile gets. Never all false — no marks is `undefined`. */
+/** Which attention marks a file (or collapsed folder) tile gets. Never all false — no marks is `undefined`. */
 export interface AttentionMarks {
   readonly outer: boolean;
   readonly inner: boolean;
@@ -24,7 +24,8 @@ const MARKS_BY_COMBINATION: readonly AttentionMarks[] = [false, true].flatMap(ou
   [false, true].flatMap(inner => [false, true].map(square => ({ outer, inner, square }))));
 
 /**
- * Decides a heatmap file tile's attention marker: the OUTER ring when its note
+ * Decides a heatmap file tile's attention marker (and, via `marksForAny`, a
+ * collapsed folder tile's union over its files): the OUTER ring when its note
  * matches the outer tag list, the INNER ring (drawn inside the outer ring's
  * hole) when it matches the inner list, the SQUARE (behind the rings) when it
  * matches the square list — independently. All lists use the same
@@ -45,6 +46,30 @@ export class AttentionMarkerRule {
     const inner = this.innerRule.matches(noteTags);
     const square = this.squareRule.matches(noteTags);
     if (!outer && !inner && !square) return undefined;
+    return AttentionMarkerRule.combined(outer, inner, square);
+  }
+
+  /**
+   * Union of the marks over several notes (a collapsed folder's files): a
+   * mark shows when ANY note gets it; `undefined` when none gets any.
+   */
+  marksForAny(noteTagLists: Iterable<readonly string[] | undefined>): AttentionMarks | undefined {
+    let outer = false;
+    let inner = false;
+    let square = false;
+    for (const noteTags of noteTagLists) {
+      const marks = this.marksFor(noteTags);
+      if (!marks) continue;
+      outer ||= marks.outer;
+      inner ||= marks.inner;
+      square ||= marks.square;
+      if (outer && inner && square) break;
+    }
+    if (!outer && !inner && !square) return undefined;
+    return AttentionMarkerRule.combined(outer, inner, square);
+  }
+
+  private static combined(outer: boolean, inner: boolean, square: boolean): AttentionMarks | undefined {
     return MARKS_BY_COMBINATION[(outer ? 4 : 0) + (inner ? 2 : 0) + (square ? 1 : 0)];
   }
 }

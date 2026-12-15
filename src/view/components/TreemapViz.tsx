@@ -58,7 +58,7 @@ interface TreemapVizProps {
   filter: HeatmapTreeFilter;
   /** Hides empty files (and folders left empty) — HeatmapConfig.hideEmptyFiles. */
   hideEmptyFiles: boolean;
-  /** Which file tiles get which attention rings, and the ring colors. */
+  /** Which file + collapsed-folder tiles get which attention marks, and the mark colors. */
   attentionMarkerRule: AttentionMarkerRule;
   colorMode: ColorMode;
   gradKey: GradientKey;
@@ -511,6 +511,7 @@ export function TreemapViz({
                 <CollapsedFolderNode
                   key={'c' + i}
                   folder={c}
+                  attentionMarkerRule={attentionMarkerRule}
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}

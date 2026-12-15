@@ -61,6 +61,32 @@ describe('AttentionMarkerRule', () => {
     });
   });
 
+  describe('marksForAny', () => {
+    it('should give no marks for no notes', () => {
+      expect(rule.marksForAny([])).toBeUndefined();
+    });
+
+    it('should give no marks when no note matches', () => {
+      expect(rule.marksForAny([['#other'], undefined, []])).toBeUndefined();
+    });
+
+    it('should give a single matching note\'s marks', () => {
+      expect(rule.marksForAny([undefined, ['#decision'], ['#other']])).toEqual({ outer: true, inner: false, square: false });
+    });
+
+    it('should union the marks across notes', () => {
+      expect(rule.marksForAny([['#wait'], ['#fail'], ['#action']])).toEqual({ outer: true, inner: true, square: true });
+    });
+
+    it('should union outer and square from different notes without adding inner', () => {
+      expect(rule.marksForAny([['#decision'], ['#failure']])).toEqual({ outer: true, inner: false, square: true });
+    });
+
+    it('should return the same shared value as marksFor for the same marks (keeps view memoization stable)', () => {
+      expect(rule.marksForAny([['#wait'], ['#decision']])).toBe(rule.marksFor(['#decision', '#wait']));
+    });
+  });
+
   describe('colors', () => {
     it('should expose the configured mark colors', () => {
       expect(rule.colors).toEqual({ outer: '#e9973f', inner: '#e040fb', square: '#e53935' });

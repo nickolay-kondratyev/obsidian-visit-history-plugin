@@ -8,7 +8,8 @@ interface AttentionMarkerProps {
 }
 
 /**
- * Attention marks on a file tile whose note carries an attention tag: a filled
+ * Attention marks on a file tile whose note carries an attention tag (or a
+ * collapsed folder tile holding such a note — the union of its files' marks): a filled
  * square, an outer donut over it, and/or a smaller inner donut in the outer
  * one's hole (same center). Drawn in ON-SCREEN px inside a `scale(1 / zoom)`
  * group (like tile labels); sizes follow the tile's on-screen size

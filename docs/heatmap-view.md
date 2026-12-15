@@ -306,6 +306,8 @@ to ≈ viewport area / 1024 regardless of vault size (perf). Header stats and
 the filter empty-state still count ALL laid-out files (computed from the full
 hierarchy, not the partition). A collapsed tile's area is the d3 sum of its
 files' tile values, so it follows the active sizing mode, curve and scales.
+It carries the UNION of its laid-out files' attention marks (see "Attention
+marker"), so a tagged note shows without drilling in.
 
 Ceiling: decided on the UNZOOMED layout — zooming in does not expand
 collapsed folders (upgrade path: re-partition per zoom scale); the view
@@ -380,6 +382,11 @@ the rings when it carries a square-list tag — independently.
   `styles.css`.
   Labels keep their full width; they are drawn after the marks, so text paints
   over them where they overlap. Not on the tooltip / touch details card.
+- Collapsed (grouped) folder tiles: `AttentionMarkerRule.marksForAny` = the
+  UNION over the tile's laid-out files (after prune/filter/hiding — `leaves()`
+  of the laid-out node; memoized per node), placed by
+  `collapsedFolderLabels` with the same sizing/hide rules and drawn by the
+  same `AttentionMarker`; name + count paint over it.
 - Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
   `VaultTreemapView.refresh` builds the rule from `ConfigProvider`
   (`getAttentionTags`, `getInnerAttentionTags`, `getSquareAttentionTags`,

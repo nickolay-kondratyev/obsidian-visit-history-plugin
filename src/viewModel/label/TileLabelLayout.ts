@@ -90,7 +90,7 @@ export interface TileLabels {
   readonly corner: LabelLine | undefined;
   /** File tiles only: one tag line right under the title, when it fits. */
   readonly tags: LabelLine | undefined;
-  /** File tiles only: the attention marks centered on the tile, when asked for and the tile is big enough. */
+  /** File + collapsed-folder tiles: the attention marks centered on the tile, when asked for and the tile is big enough. */
   readonly marker: AttentionMarkerSpots | undefined;
 }
 
@@ -148,7 +148,7 @@ const SQUARE_HALO_TO_SIDE = 0.06;
  * bottom line, so the title never overlaps it. A file tile's tags take ONE
  * smaller line right under the title — only in height the title left unused
  * (the name keeps priority), never over the corner band. An attention marker
- * (file tiles: outer and/or inner ring over a square) is centered on the tile, sized from its shorter side; labels keep
+ * (file and collapsed-folder tiles: outer and/or inner ring over a square) is centered on the tile, sized from its shorter side; labels keep
  * their full width and are drawn over it. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */
@@ -186,9 +186,18 @@ export class TileLabelLayout {
     return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, marks);
   }
 
-  /** Collapsed dense folder tile: single-line name + file-count corner label. */
-  collapsedFolderLabels(tile: TileSize, zoomScale: number, name: string, countLabel: string): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, countLabel, 1, NO_TAGS, undefined);
+  /**
+   * Collapsed dense folder tile: single-line name + file-count corner label +
+   * the union of its files' attention `marks` (same placement as a file tile).
+   */
+  collapsedFolderLabels(
+    tile: TileSize,
+    zoomScale: number,
+    name: string,
+    countLabel: string,
+    marks: AttentionMarks | undefined = undefined,
+  ): TileLabels {
+    return this.tileLabels(tile, zoomScale, name, countLabel, 1, NO_TAGS, marks);
   }
 
   /** Folder header: single line, `undefined` when the rect is too small for it. */
