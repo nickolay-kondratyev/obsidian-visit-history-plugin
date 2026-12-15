@@ -1,7 +1,7 @@
 import type { CharWidthMeasurer } from './CharWidthMeasurer';
 import { LabelLineFitter } from './LabelLineFitter';
 import { TagLineFitter } from './TagLineFitter';
-import type { AttentionRings } from '../AttentionMarkerRule';
+import type { AttentionMarks } from '../AttentionMarkerRule';
 
 /** A label font as actually rendered: its measured char widths + CSS font size. */
 export interface LabelFont {
@@ -55,14 +55,32 @@ export interface MarkerSpot {
 }
 
 /**
- * The attention marker: up to two concentric rings at the tile center. The
- * inner ring sits inside the outer ring's hole; drawn ALONE (inner-only
- * match) it takes the outer ring's size, so a tagged note never loses its
- * marker on a mid-size tile. At least one ring is defined.
+ * The filled square attention mark in ON-SCREEN px relative to the tile's
+ * top-left corner; its outer extent (incl. the halo outline) is `sidePx`.
+ */
+export interface SquareSpot {
+  /** Top-left corner of the square's outline path (inset by half the halo). */
+  readonly xPx: number;
+  readonly yPx: number;
+  /** Side of the outline path; the outline's outer edge spans `sidePx + haloStrokePx`. */
+  readonly sidePx: number;
+  readonly cornerRadiusPx: number;
+  /** Contrast outline stroke width, so the fill reads over a same-hue tile. */
+  readonly haloStrokePx: number;
+}
+
+/**
+ * The attention marker at the tile center: up to two concentric rings over a
+ * square. The inner ring sits inside the outer ring's hole; drawn ALONE
+ * (inner-only match) it takes the outer ring's size, so a tagged note never
+ * loses its marker on a mid-size tile. The square's side equals the outer
+ * ring's diameter (with or without rings), so a ring touches its sides and its
+ * corners show. At least one mark is defined.
  */
 export interface AttentionMarkerSpots {
   readonly outer: MarkerSpot | undefined;
   readonly inner: MarkerSpot | undefined;
+  readonly square: SquareSpot | undefined;
 }
 
 export interface TileLabels {
@@ -72,7 +90,7 @@ export interface TileLabels {
   readonly corner: LabelLine | undefined;
   /** File tiles only: one tag line right under the title, when it fits. */
   readonly tags: LabelLine | undefined;
-  /** File tiles only: the attention rings centered on the tile, when asked for and the tile is big enough. */
+  /** File tiles only: the attention marks centered on the tile, when asked for and the tile is big enough. */
   readonly marker: AttentionMarkerSpots | undefined;
 }
 
@@ -115,6 +133,10 @@ const MARKER_MIN_TILE_PX = MARKER_MIN_DIAMETER_PX + 2 * LABEL_PAD_PX;
 const INNER_RING_DIAMETER_TO_OUTER = 0.5;
 /** Below this outer diameter the inner ring is too small to read; it is hidden. */
 const INNER_RING_MIN_DIAMETER_PX = 12;
+/** Square corner radius as a share of its side — slightly rounded, still reads as a square. */
+const SQUARE_CORNER_RADIUS_TO_SIDE = 0.1;
+/** Square halo outline as a share of its side (thinner than a ring's halo — it only edges the fill). */
+const SQUARE_HALO_TO_SIDE = 0.06;
 
 /**
  * Decides which treemap labels show and where, from each tile's ON-SCREEN
@@ -126,7 +148,7 @@ const INNER_RING_MIN_DIAMETER_PX = 12;
  * bottom line, so the title never overlaps it. A file tile's tags take ONE
  * smaller line right under the title — only in height the title left unused
  * (the name keeps priority), never over the corner band. An attention marker
- * (file tiles: outer and/or inner ring) is centered on the tile, sized from its shorter side; labels keep
+ * (file tiles: outer and/or inner ring over a square) is centered on the tile, sized from its shorter side; labels keep
  * their full width and are drawn over it. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */
@@ -151,7 +173,7 @@ export class TileLabelLayout {
 
   /**
    * File tile: wrapped name + optional tag line + optional corner label (e.g.
-   * "3d ago") + the attention `rings` that fit the tile.
+   * "3d ago") + the attention `marks` that fit the tile.
    */
   leafLabels(
     tile: TileSize,
@@ -159,9 +181,9 @@ export class TileLabelLayout {
     name: string,
     cornerText: string | undefined,
     tags: readonly string[] = NO_TAGS,
-    rings: AttentionRings | undefined = undefined,
+    marks: AttentionMarks | undefined = undefined,
   ): TileLabels {
-    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, rings);
+    return this.tileLabels(tile, zoomScale, name, cornerText, Number.POSITIVE_INFINITY, tags, marks);
   }
 
   /** Collapsed dense folder tile: single-line name + file-count corner label. */
@@ -186,11 +208,11 @@ export class TileLabelLayout {
     cornerText: string | undefined,
     maxTitleLines: number,
     tags: readonly string[],
-    rings: AttentionRings | undefined,
+    marks: AttentionMarks | undefined,
   ): TileLabels {
     const width = tile.width * zoomScale;
     const height = tile.height * zoomScale;
-    const marker = rings ? TileLabelLayout.markerSpots(width, height, rings) : undefined;
+    const marker = marks ? TileLabelLayout.markerSpots(width, height, marks) : undefined;
     // Cheap early exit — most tiles of a big vault are slivers at zoom 1.
     if (height < LABEL_PAD_PX + this.lineHeightPx) return marker ? { ...NO_LABELS, marker } : NO_LABELS;
 
@@ -219,21 +241,37 @@ export class TileLabelLayout {
    * Tile center; outer diameter from the shorter side (clamped). With both
    * rings the inner one is a fixed share of it (hidden when too small — the
    * outer still marks the tile); an inner-only ring uses the outer diameter.
-   * Nothing when the tile can't fit the outer minimum.
+   * The square's side is the outer diameter. Nothing when the tile can't fit
+   * the outer minimum.
    */
-  private static markerSpots(width: number, height: number, rings: AttentionRings): AttentionMarkerSpots | undefined {
+  private static markerSpots(width: number, height: number, marks: AttentionMarks): AttentionMarkerSpots | undefined {
     const shorterSide = Math.min(width, height);
     if (shorterSide < MARKER_MIN_TILE_PX) return undefined;
     const outerDiameter = Math.min(
       MARKER_MAX_DIAMETER_PX,
       Math.max(MARKER_MIN_DIAMETER_PX, shorterSide * MARKER_DIAMETER_TO_TILE_SIDE),
     );
-    const outer = rings.outer ? TileLabelLayout.ringSpot(width, height, outerDiameter) : undefined;
-    const innerDiameter = rings.outer ? outerDiameter * INNER_RING_DIAMETER_TO_OUTER : outerDiameter;
-    const inner = rings.inner && innerDiameter >= INNER_RING_MIN_DIAMETER_PX
+    const outer = marks.outer ? TileLabelLayout.ringSpot(width, height, outerDiameter) : undefined;
+    const innerDiameter = marks.outer ? outerDiameter * INNER_RING_DIAMETER_TO_OUTER : outerDiameter;
+    const inner = marks.inner && innerDiameter >= INNER_RING_MIN_DIAMETER_PX
       ? TileLabelLayout.ringSpot(width, height, innerDiameter)
       : undefined;
-    return outer || inner ? { outer, inner } : undefined;
+    const square = marks.square ? TileLabelLayout.squareSpot(width, height, outerDiameter) : undefined;
+    return outer || inner || square ? { outer, inner, square } : undefined;
+  }
+
+  /** The square of the given outer side (incl. halo outline) centered on the tile. */
+  private static squareSpot(width: number, height: number, side: number): SquareSpot {
+    const haloStrokePx = side * SQUARE_HALO_TO_SIDE;
+    // The outline is centered on the path: inset by half of it so the outer edge spans exactly `side`.
+    const sidePx = side - haloStrokePx;
+    return {
+      xPx: (width - sidePx) / 2,
+      yPx: (height - sidePx) / 2,
+      sidePx,
+      cornerRadiusPx: side * SQUARE_CORNER_RADIUS_TO_SIDE,
+      haloStrokePx,
+    };
   }
 
   /** One ring of the given outer diameter (incl. halo) centered on the tile. */

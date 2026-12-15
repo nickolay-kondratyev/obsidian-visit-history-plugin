@@ -1,5 +1,5 @@
 import { DevConfigOverrides } from './DevConfigOverridesReader';
-import type { AttentionRingColors } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarkerColors } from '../../viewModel/AttentionMarkerRule';
 
 /**
  * Single seam for EFFECTIVE runtime config values. The rest of the plugin
@@ -35,8 +35,11 @@ export interface ConfigProvider {
   /** Like getAttentionTags, for the INNER attention ring. */
   getInnerAttentionTags(): readonly string[];
 
-  /** Outer + inner attention ring colors (`#rrggbb`). Read per heatmap refresh. */
-  getAttentionRingColors(): AttentionRingColors;
+  /** Like getAttentionTags, for the SQUARE attention mark (behind the rings). */
+  getSquareAttentionTags(): readonly string[];
+
+  /** Outer + inner ring and square colors (`#rrggbb`). Read per heatmap refresh. */
+  getAttentionMarkerColors(): AttentionMarkerColors;
 }
 
 /**
@@ -52,6 +55,8 @@ export interface ConfigSettingsHost {
     readonly innerAttentionTags: readonly string[];
     readonly attentionRingColor: string;
     readonly innerAttentionRingColor: string;
+    readonly squareAttentionTags: readonly string[];
+    readonly squareAttentionColor: string;
   };
 }
 
@@ -98,7 +103,12 @@ export class ConfigProviderDefault implements ConfigProvider {
     return this.host.settings.innerAttentionTags;
   }
 
-  getAttentionRingColors(): AttentionRingColors {
-    return { outer: this.host.settings.attentionRingColor, inner: this.host.settings.innerAttentionRingColor };
+  getSquareAttentionTags(): readonly string[] {
+    return this.host.settings.squareAttentionTags;
+  }
+
+  getAttentionMarkerColors(): AttentionMarkerColors {
+    const { attentionRingColor, innerAttentionRingColor, squareAttentionColor } = this.host.settings;
+    return { outer: attentionRingColor, inner: innerAttentionRingColor, square: squareAttentionColor };
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TileLabelLayout, type LabelFont, type TileLabels } from './TileLabelLayout';
 import { FakeCharWidthMeasurer } from '../../testSupport/FakeCharWidthMeasurer';
-import type { AttentionRings } from '../AttentionMarkerRule';
+import type { AttentionMarks } from '../AttentionMarkerRule';
 
 // GIVEN all label fonts at 10 px over fake widths (Latin 6 px) →
 // line height 12, pad 3, title needs width > 35.
@@ -217,9 +217,11 @@ describe('TileLabelLayout', () => {
     describe('attention marker', () => {
       // GIVEN outer diameter = 38% of the shorter on-screen side, clamped to [20, 64];
       // ring stroke = 12% of the diameter; min tile side 20 + 2 × 3 pad = 26.
-      const WITH_MARKER: AttentionRings = { outer: true, inner: false };
-      const INNER_ONLY: AttentionRings = { outer: false, inner: true };
-      const BOTH: AttentionRings = { outer: true, inner: true };
+      const WITH_MARKER: AttentionMarks = { outer: true, inner: false, square: false };
+      const INNER_ONLY: AttentionMarks = { outer: false, inner: true, square: false };
+      const BOTH: AttentionMarks = { outer: true, inner: true, square: false };
+      const SQUARE_ONLY: AttentionMarks = { outer: false, inner: false, square: true };
+      const SQUARE_AND_OUTER: AttentionMarks = { outer: true, inner: false, square: true };
       // 14 chars × 6 = 84 px: fits one line of width 90 − 6.
       const NAME_84PX = 'abcdefghijklmn';
 
@@ -376,6 +378,67 @@ describe('TileLabelLayout', () => {
         const labels = layout.leafLabels({ width: 100, height: 20 }, ZOOM_1, 'a.md', undefined, [], INNER_ONLY);
 
         expect(labels.marker).toBeUndefined();
+      });
+
+      /** The square's outer extent (outline incl. its halo): [left, top, right, bottom]. */
+      function squareBounds(labels: TileLabels): number[] | undefined {
+        const sq = labels.marker?.square;
+        if (!sq) return undefined;
+        const half = sq.haloStrokePx / 2;
+        return [sq.xPx - half, sq.yPx - half, sq.xPx + sq.sidePx + half, sq.yPx + sq.sidePx + half];
+      }
+
+      it('should not place a square when the marks do not ask for it', () => {
+        const labels = layout.leafLabels({ width: 100, height: 80 }, ZOOM_1, 'a.md', undefined, [], BOTH);
+
+        expect(labels.marker?.square).toBeUndefined();
+      });
+
+      it('should place a lone square centered with the outer ring diameter as its side', () => {
+        // shorter side 100 → diameter 38 → square spans [81, 31]..[119, 69] on a 200×100 tile
+        const labels = layout.leafLabels({ width: 200, height: 100 }, ZOOM_1, 'a.md', undefined, [], SQUARE_ONLY);
+
+        expect(squareBounds(labels)?.map(v => Number(v.toFixed(6)))).toEqual([81, 31, 119, 69]);
+      });
+
+      it('should size the square exactly to the outer ring it sits behind', () => {
+        const labels = layout.leafLabels({ width: 200, height: 100 }, ZOOM_1, 'a.md', undefined, [], SQUARE_AND_OUTER);
+        const bounds = squareBounds(labels);
+
+        expect(bounds && (bounds[2]! - bounds[0]!) / 2).toBeCloseTo(outerRadius(labels)!);
+      });
+
+      it('should not move the outer ring when a square is added', () => {
+        const withSquare = layout.leafLabels({ width: 200, height: 100 }, ZOOM_1, 'a.md', undefined, [], SQUARE_AND_OUTER);
+        const ringOnly = layout.leafLabels({ width: 200, height: 100 }, ZOOM_1, 'a.md', undefined, [], WITH_MARKER);
+
+        expect(withSquare.marker?.outer).toEqual(ringOnly.marker?.outer);
+      });
+
+      it('should clamp the square to the maximum marker size on a huge tile', () => {
+        const labels = layout.leafLabels({ width: 1000, height: 1000 }, ZOOM_1, 'a.md', undefined, [], SQUARE_ONLY);
+        const bounds = squareBounds(labels);
+
+        expect(bounds && bounds[2]! - bounds[0]!).toBeCloseTo(64);
+      });
+
+      it('should show the square on a tile exactly at the minimum marker size', () => {
+        const labels = layout.leafLabels({ width: 100, height: 26 }, ZOOM_1, 'a.md', undefined, [], SQUARE_ONLY);
+
+        expect(labels.marker?.square).toBeDefined();
+      });
+
+      it('should hide the square on a tile below the minimum marker size', () => {
+        const labels = layout.leafLabels({ width: 100, height: 25 }, ZOOM_1, 'a.md', undefined, [], SQUARE_ONLY);
+
+        expect(labels.marker).toBeUndefined();
+      });
+
+      it('should round the square\'s corners only slightly', () => {
+        const labels = layout.leafLabels({ width: 200, height: 100 }, ZOOM_1, 'a.md', undefined, [], SQUARE_ONLY);
+        const sq = labels.marker?.square;
+
+        expect(sq && sq.cornerRadiusPx / sq.sidePx).toBeLessThan(0.15);
       });
     });
 

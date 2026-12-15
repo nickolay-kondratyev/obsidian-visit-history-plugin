@@ -255,13 +255,14 @@ export class VaultTreemapView extends ItemView {
     );
   }
 
-  /** The attention rings from the live settings (rebuilt per refresh — a settings change refreshes open heatmaps). */
+  /** The attention marks from the live settings (rebuilt per refresh — a settings change refreshes open heatmaps). */
   private attentionMarkerRule(): AttentionMarkerRule {
     const config = this.pluginFactory.configProvider;
     return new AttentionMarkerRule(
       new AttentionTagRule(config.getAttentionTags()),
       new AttentionTagRule(config.getInnerAttentionTags()),
-      config.getAttentionRingColors(),
+      new AttentionTagRule(config.getSquareAttentionTags()),
+      config.getAttentionMarkerColors(),
     );
   }
 }

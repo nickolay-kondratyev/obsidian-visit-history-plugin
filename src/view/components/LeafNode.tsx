@@ -6,7 +6,7 @@ import { AttentionMarker } from './AttentionMarker';
 import type { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
 import type { ColorMode, GradientKey, HeatField } from '../constants';
 import type { VaultNode } from '../../core/data/VaultNode';
-import type { AttentionRingColors, AttentionRings } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarkerColors, AttentionMarks } from '../../viewModel/AttentionMarkerRule';
 import type { FileOpenTrigger } from '../../viewModel/FileOpener';
 
 /** `MouseEvent.button` of the middle (wheel) button — opens in a new tab, like a link. */
@@ -17,9 +17,9 @@ interface LeafNodeProps {
   hovered: boolean;
   /** Selected by a touch tap (its details card is open). */
   selected: boolean;
-  /** The note's attention rings (outer and/or inner donut centered on the tile); `undefined` = none. */
-  attentionRings: AttentionRings | undefined;
-  attentionRingColors: AttentionRingColors;
+  /** The note's attention marks (outer/inner donut and/or square behind them, centered on the tile); `undefined` = none. */
+  attentionMarks: AttentionMarks | undefined;
+  attentionMarkerColors: AttentionMarkerColors;
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
@@ -53,8 +53,8 @@ export function LeafNode({
   d,
   hovered,
   selected,
-  attentionRings,
-  attentionRingColors,
+  attentionMarks,
+  attentionMarkerColors,
   colorMode,
   gradKey,
   field,
@@ -78,8 +78,8 @@ export function LeafNode({
   // Memoized so pan frames and hover re-renders skip re-fitting; only a zoom
   // change (new on-screen size) re-fits.
   const labels = useMemo(
-    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo, tags, attentionRings),
-    [labelLayout, lw, lh, zoomScale, name, fieldAgo, tags, attentionRings],
+    () => labelLayout?.leafLabels({ width: lw, height: lh }, zoomScale, name, fieldAgo, tags, attentionMarks),
+    [labelLayout, lw, lh, zoomScale, name, fieldAgo, tags, attentionMarks],
   );
 
   return (
@@ -116,8 +116,8 @@ export function LeafNode({
         fillOpacity={opacity}
         className={leafBgClassName(hovered, selected)}
       />
-      {/* Marker before labels: text paints over the ring where they overlap on small tiles. */}
-      {labels?.marker && <AttentionMarker spots={labels.marker} colors={attentionRingColors} zoomScale={zoomScale} />}
+      {/* Marker before labels: text paints over the marks where they overlap on small tiles. */}
+      {labels?.marker && <AttentionMarker spots={labels.marker} colors={attentionMarkerColors} zoomScale={zoomScale} />}
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="leaf-node__field-ago" />
       )}

@@ -11,19 +11,25 @@ import {
 import type { DocIdBackfillResult, DocIdBackfillService } from '../core/service/docId/DocIdBackfillService';
 import type { UserNotifier } from '../core/util/userComm/UserNotifier';
 import { ConfirmModal } from './ConfirmModal';
-import { AttentionTagRule, DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from '../viewModel/AttentionTagRule';
 import {
-  AttentionRingColor,
+  AttentionTagRule,
+  DEFAULT_ATTENTION_TAGS,
+  DEFAULT_INNER_ATTENTION_TAGS,
+  DEFAULT_SQUARE_ATTENTION_TAGS,
+} from '../viewModel/AttentionTagRule';
+import {
+  AttentionMarkerColor,
   DEFAULT_INNER_ATTENTION_RING_COLOR,
   DEFAULT_OUTER_ATTENTION_RING_COLOR,
-} from '../viewModel/AttentionRingColor';
+  DEFAULT_SQUARE_ATTENTION_COLOR,
+} from '../viewModel/AttentionMarkerColor';
 
-/** Settings keys of the attention-ring tag lists — stored as lists, each edited as one text field. */
-const ATTENTION_TAG_LIST_KEYS = ['attentionTags', 'innerAttentionTags'] as const;
+/** Settings keys of the attention-marker tag lists — stored as lists, each edited as one text field. */
+const ATTENTION_TAG_LIST_KEYS = ['attentionTags', 'innerAttentionTags', 'squareAttentionTags'] as const;
 type AttentionTagListKey = (typeof ATTENTION_TAG_LIST_KEYS)[number];
-/** Settings keys of the attention-ring colors (`#rrggbb`). */
-const ATTENTION_RING_COLOR_KEYS = ['attentionRingColor', 'innerAttentionRingColor'] as const;
-type AttentionRingColorKey = (typeof ATTENTION_RING_COLOR_KEYS)[number];
+/** Settings keys of the attention-marker colors (`#rrggbb`). */
+const ATTENTION_MARKER_COLOR_KEYS = ['attentionRingColor', 'innerAttentionRingColor', 'squareAttentionColor'] as const;
+type AttentionMarkerColorKey = (typeof ATTENTION_MARKER_COLOR_KEYS)[number];
 /** Coalesces per-keystroke edits of the tag fields into one heatmap re-read. */
 const HEATMAP_REFRESH_DEBOUNCE_MS = 500;
 
@@ -60,7 +66,7 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     'When you open a folder note — a note named like its folder, inside it '
     + '(Projects/Projects.md) or next to it (Projects.md beside Projects) — '
     + 'open heatmaps drill into that folder.';
-  private static readonly ATTENTION_RINGS_HEADING = 'Heatmap attention rings';
+  private static readonly ATTENTION_MARKERS_HEADING = 'Heatmap attention markers';
   private static readonly OUTER_RING_TAGS_NAME = 'Outer ring tags';
   private static readonly OUTER_RING_TAGS_DESC =
     'Notes with any of these tags get a ring on their heatmap tile. '
@@ -74,6 +80,13 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     + 'the # is optional. Leave empty to show no inner ring.';
   private static readonly INNER_RING_COLOR_NAME = 'Inner ring color';
   private static readonly INNER_RING_COLOR_DESC = 'Color of the inner ring.';
+  private static readonly SQUARE_TAGS_NAME = 'Square tags';
+  private static readonly SQUARE_TAGS_DESC =
+    'Notes with any of these tags get a filled square behind the rings '
+    + '(shown with or without rings). Separate tags with commas; '
+    + 'the # is optional. Leave empty to show no square.';
+  private static readonly SQUARE_COLOR_NAME = 'Square color';
+  private static readonly SQUARE_COLOR_DESC = 'Color of the square.';
   private static readonly BACKFILL_HEADING = 'File modifying actions';
   // "ids" not "'id' field": the sentence-case lint rule force-uppercases a
   // bare "id" to "ID", which would misrepresent the lowercase key we write.
@@ -149,7 +162,7 @@ export class VisitHistorySettingTab extends PluginSettingTab {
       },
       {
         type: 'group',
-        heading: VisitHistorySettingTab.ATTENTION_RINGS_HEADING,
+        heading: VisitHistorySettingTab.ATTENTION_MARKERS_HEADING,
         items: [
           {
             name: VisitHistorySettingTab.OUTER_RING_TAGS_NAME,
@@ -170,6 +183,16 @@ export class VisitHistorySettingTab extends PluginSettingTab {
             name: VisitHistorySettingTab.INNER_RING_COLOR_NAME,
             desc: VisitHistorySettingTab.INNER_RING_COLOR_DESC,
             control: { type: 'color', key: 'innerAttentionRingColor', defaultValue: DEFAULT_INNER_ATTENTION_RING_COLOR },
+          },
+          {
+            name: VisitHistorySettingTab.SQUARE_TAGS_NAME,
+            desc: VisitHistorySettingTab.SQUARE_TAGS_DESC,
+            control: VisitHistorySettingTab.tagListControl('squareAttentionTags', DEFAULT_SQUARE_ATTENTION_TAGS),
+          },
+          {
+            name: VisitHistorySettingTab.SQUARE_COLOR_NAME,
+            desc: VisitHistorySettingTab.SQUARE_COLOR_DESC,
+            control: { type: 'color', key: 'squareAttentionColor', defaultValue: DEFAULT_SQUARE_ATTENTION_COLOR },
           },
         ],
       },
@@ -220,15 +243,15 @@ export class VisitHistorySettingTab extends PluginSettingTab {
    * (single, explicit save; live-applied because the config seam reads the
    * settings live). Key-generic for `idleTimeoutSeconds`,
    * `minFocusSecondsToRecord`, `heatmapFollowsFolderNotes`; the attention tag
-   * lists are parsed from text, and they and the ring colors re-render open heatmaps.
+   * lists are parsed from text, and they and the marker colors re-render open heatmaps.
    */
   async setControlValue(key: string, value: unknown): Promise<void> {
     if (VisitHistorySettingTab.isAttentionTagListKey(key)) {
       await this.saveTagListText(key, typeof value === 'string' ? value : '');
       return;
     }
-    if (VisitHistorySettingTab.isAttentionRingColorKey(key)) {
-      await this.saveRingColor(key, value);
+    if (VisitHistorySettingTab.isAttentionMarkerColorKey(key)) {
+      await this.saveMarkerColor(key, value);
       return;
     }
     // Boundary: Obsidian's declarative persistence contract is generic
@@ -241,8 +264,8 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     return (ATTENTION_TAG_LIST_KEYS as readonly string[]).includes(key);
   }
 
-  private static isAttentionRingColorKey(key: string): key is AttentionRingColorKey {
-    return (ATTENTION_RING_COLOR_KEYS as readonly string[]).includes(key);
+  private static isAttentionMarkerColorKey(key: string): key is AttentionMarkerColorKey {
+    return (ATTENTION_MARKER_COLOR_KEYS as readonly string[]).includes(key);
   }
 
   /** Text field → canonical tag list → persisted; open heatmaps re-render (debounced). */
@@ -254,8 +277,8 @@ export class VisitHistorySettingTab extends PluginSettingTab {
   }
 
   /** A `#rrggbb` color → persisted; open heatmaps re-render. Anything else is not persisted. */
-  private async saveRingColor(key: AttentionRingColorKey, value: unknown): Promise<void> {
-    if (!AttentionRingColor.isValid(value)) return;
+  private async saveMarkerColor(key: AttentionMarkerColorKey, value: unknown): Promise<void> {
+    if (!AttentionMarkerColor.isValid(value)) return;
     this.visitHistoryPlugin.settings[key] = value.toLowerCase();
     await this.visitHistoryPlugin.saveSettings();
     this.refreshOpenHeatmapsSoon();
@@ -285,18 +308,23 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     this.displayFollowFolderNotesSetting();
 
     new Setting(this.containerEl)
-      .setName(VisitHistorySettingTab.ATTENTION_RINGS_HEADING)
+      .setName(VisitHistorySettingTab.ATTENTION_MARKERS_HEADING)
       .setHeading();
     this.displayTagListSetting(
       'attentionTags', VisitHistorySettingTab.OUTER_RING_TAGS_NAME,
       VisitHistorySettingTab.OUTER_RING_TAGS_DESC, DEFAULT_ATTENTION_TAGS);
-    this.displayRingColorSetting(
+    this.displayMarkerColorSetting(
       'attentionRingColor', VisitHistorySettingTab.OUTER_RING_COLOR_NAME, VisitHistorySettingTab.OUTER_RING_COLOR_DESC);
     this.displayTagListSetting(
       'innerAttentionTags', VisitHistorySettingTab.INNER_RING_TAGS_NAME,
       VisitHistorySettingTab.INNER_RING_TAGS_DESC, DEFAULT_INNER_ATTENTION_TAGS);
-    this.displayRingColorSetting(
+    this.displayMarkerColorSetting(
       'innerAttentionRingColor', VisitHistorySettingTab.INNER_RING_COLOR_NAME, VisitHistorySettingTab.INNER_RING_COLOR_DESC);
+    this.displayTagListSetting(
+      'squareAttentionTags', VisitHistorySettingTab.SQUARE_TAGS_NAME,
+      VisitHistorySettingTab.SQUARE_TAGS_DESC, DEFAULT_SQUARE_ATTENTION_TAGS);
+    this.displayMarkerColorSetting(
+      'squareAttentionColor', VisitHistorySettingTab.SQUARE_COLOR_NAME, VisitHistorySettingTab.SQUARE_COLOR_DESC);
 
     new Setting(this.containerEl)
       .setName(VisitHistorySettingTab.BACKFILL_HEADING)
@@ -370,13 +398,13 @@ export class VisitHistorySettingTab extends PluginSettingTab {
         .onChange(value => this.saveTagListText(key, value)));
   }
 
-  private displayRingColorSetting(key: AttentionRingColorKey, name: string, desc: string): void {
+  private displayMarkerColorSetting(key: AttentionMarkerColorKey, name: string, desc: string): void {
     new Setting(this.containerEl)
       .setName(name)
       .setDesc(desc)
       .addColorPicker(picker => picker
         .setValue(this.visitHistoryPlugin.settings[key])
-        .onChange(value => this.saveRingColor(key, value)));
+        .onChange(value => this.saveMarkerColor(key, value)));
   }
 
   private confirmAndRunDocIdBackfill(): void {

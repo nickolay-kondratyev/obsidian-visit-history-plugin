@@ -1,7 +1,8 @@
 // Heatmap attention marker: a note tagged with an OUTER-ring tag (default
 // #decision / #action) gets an orange donut on its tile, one tagged with an
 // INNER-ring tag (default #wait) gets a smaller magenta ring in the donut's
-// hole — both when it has both; an untagged note gets none. Editing the tags
+// hole — both when it has both; a SQUARE-tag note (default #fail / #failure)
+// gets a red square drawn behind any rings; an untagged note gets none. Editing the tags
 // or ring colors in Settings → Visit History re-renders the open heatmap
 // without reopening it. Screenshots (dark + light theme, plus the
 // settings row) go to the git-ignored .out/ for human review; placement and
@@ -33,6 +34,10 @@ const DECISION_NOTE_PATH = `${ROOT_FOLDER}/Decision log.md`;
 const PLAIN_NOTE_PATH = `${ROOT_FOLDER}/Plain note.md`;
 const WAIT_NOTE_PATH = `${ROOT_FOLDER}/Waiting on vendor.md`;
 const BOTH_NOTE_PATH = `${ROOT_FOLDER}/Decision pending.md`;
+const FAIL_NOTE_PATH = `${ROOT_FOLDER}/Failed rollout.md`;
+const FAILED_DECISION_NOTE_PATH = `${ROOT_FOLDER}/Failed decision.md`;
+/** Must match DEFAULT_SQUARE_ATTENTION_COLOR. */
+const DEFAULT_SQUARE_COLOR = '#e53935';
 const BIG_BYTES = 20_000;
 const SMALL_BYTES_STEP = 700;
 /** Spreads modified times so the screenshots show the marker over the whole heat gradient. */
@@ -53,10 +58,12 @@ function seedFiles(): SeedFile[] {
     { path: PLAIN_NOTE_PATH, content: note(['idea'], '', BIG_BYTES) },
     { path: WAIT_NOTE_PATH, content: note(['wait'], '', BIG_BYTES) },
     { path: BOTH_NOTE_PATH, content: note(['decision', 'wait'], '', BIG_BYTES) },
+    { path: FAIL_NOTE_PATH, content: note(['fail'], '', BIG_BYTES) },
+    { path: FAILED_DECISION_NOTE_PATH, content: note(['decision', 'failure'], '', BIG_BYTES) },
   ];
   // Mixed small tiles for the screenshots: inline + case-different attention tags.
   for (let i = 0; i < 24; i++) {
-    const inline = i % 4 === 0 ? 'Next step #Action' : i % 5 === 0 ? 'Chose B #decision #wait' : i % 7 === 0 ? 'Blocked #Wait' : '';
+    const inline = i % 4 === 0 ? 'Next step #Action' : i % 5 === 0 ? 'Chose B #decision #wait' : i % 7 === 0 ? 'Blocked #Wait' : i % 6 === 0 ? 'Broke #Fail' : '';
     files.push({
       path: `${ROOT_FOLDER}/Note ${i}.md`,
       content: note([], inline, SMALL_BYTES_STEP * ((i % 8) + 1)),
@@ -118,6 +125,10 @@ test.describe('heatmap attention marker', () => {
 
   function ringOn(path: string, ring: 'outer' | 'inner'): Locator {
     return page().locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-ring="${ring}"]`);
+  }
+
+  function squareOn(path: string): Locator {
+    return page().locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-square]`);
   }
 
   async function openPluginSettings(): Promise<void> {
@@ -182,5 +193,23 @@ test.describe('heatmap attention marker', () => {
 
     // THEN the inner ring takes it
     await expect(innerStroke).toHaveAttribute('stroke', PICKED_INNER_COLOR);
+  });
+
+  test('should show a red square on a #fail tile', async () => {
+    await expect(squareOn(FAIL_NOTE_PATH)).toHaveAttribute('fill', DEFAULT_SQUARE_COLOR);
+  });
+
+  test('should draw the square behind the ring on a #decision #failure tile', async () => {
+    // GIVEN both the square and the outer ring are rendered
+    await expect(squareOn(FAILED_DECISION_NOTE_PATH)).toHaveCount(1);
+    await expect(ringOn(FAILED_DECISION_NOTE_PATH, 'outer')).toHaveCount(1);
+
+    // WHEN reading the marker's paint (DOM) order
+    const order = await page()
+      .locator(`.vault-heatmap-view [data-path="${FAILED_DECISION_NOTE_PATH}"] [data-attention-marker] > *`)
+      .evaluateAll((els) => els.map((el) => (el.hasAttribute('data-attention-square') ? 'square' : el.getAttribute('data-attention-ring'))));
+
+    // THEN the square comes first, so the ring paints over it
+    expect(order).toEqual(['square', 'outer']);
   });
 });

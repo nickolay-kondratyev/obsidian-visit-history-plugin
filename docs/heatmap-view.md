@@ -343,20 +343,23 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 Up to two concentric donuts (ring, no fill, each over a darker halo ring —
 readable on any fill, light + dark) centered on a file tile: the OUTER ring
 when its note carries an outer-list tag, the INNER ring (inside the outer
-ring's hole) when it carries an inner-list tag — independently.
+ring's hole) when it carries an inner-list tag, and a filled SQUARE behind
+the rings when it carries a square-list tag — independently.
 
-- Settings (Settings → Visit History → "Heatmap attention rings"; NOT in the
+- Settings (Settings → Visit History → "Heatmap attention markers"; NOT in the
   in-view config panel): `attentionTags` = outer list (default
   `#decision, #action`; key predates the inner ring, kept for data compat),
-  `innerAttentionTags` = inner list (default `#wait`), each one
+  `innerAttentionTags` = inner list (default `#wait`), `squareAttentionTags` =
+  square list (default `#fail, #failure`), each one
   comma/space-separated text field; `attentionRingColor` (default orange
   `#e9973f`) and `innerAttentionRingColor` (default magenta `#e040fb`, apart
-  from orange and the tile palettes), color pickers stored as `#rrggbb`
-  (`AttentionRingColor`; invalid → default at load).
+  from orange and the tile palettes), `squareAttentionColor` (default red
+  `#e53935`), color pickers stored as `#rrggbb`
+  (`AttentionMarkerColor`; invalid → default at load).
 - Rules: `AttentionTagRule` owns the list format (trim, `#` added, empties
   dropped, case-insensitive dedupe) and the match (exact tag,
   case-insensitive; `#decision` does not match `#decision/done`); one instance
-  per list. `AttentionMarkerRule` combines both + the colors (`ringsFor`).
+  per list. `AttentionMarkerRule` combines all three + the colors (`marksFor`).
   md only — matches `VaultNode.tags`.
 - Placement: `TileLabelLayout` (`TileLabels.marker`), on-screen px in a
   `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. Outer
@@ -367,13 +370,17 @@ ring's hole) when it carries an inner-list tag — independently.
   ratios; fits the outer hole), hidden below a 12 px diameter (shorter side
   below ~64 px — the outer ring still marks the tile). An inner-only match
   draws the inner ring at the OUTER size, so it shows wherever an outer ring
-  would. Ring colors are inline per-node
-  strokes; the halo color is in `styles.css`.
-  Labels keep their full width; they are drawn after the rings, so text paints
+  would. The square's outer extent (incl. a thin dark halo outline) = the outer
+  diameter, same center and hide rule, slightly rounded corners; drawn FIRST
+  (DOM order), so the rings paint over it. Ring placement never depends on the
+  square. Mark colors are inline per-node strokes/fills; the halo color is in
+  `styles.css`.
+  Labels keep their full width; they are drawn after the marks, so text paints
   over them where they overlap. Not on the tooltip / touch details card.
 - Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
   `VaultTreemapView.refresh` builds the rule from `ConfigProvider`
-  (`getAttentionTags`, `getInnerAttentionTags`, `getAttentionRingColors`).
+  (`getAttentionTags`, `getInnerAttentionTags`, `getSquareAttentionTags`,
+  `getAttentionMarkerColors`).
 
 ## Heatmap coloring
 

@@ -1,10 +1,16 @@
 import { HeatmapConfig, HeatmapConfigSanitizer } from './viewModel/heatmapConfig';
-import { AttentionTagRule, DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
 import {
-  AttentionRingColor,
+  AttentionTagRule,
+  DEFAULT_ATTENTION_TAGS,
+  DEFAULT_INNER_ATTENTION_TAGS,
+  DEFAULT_SQUARE_ATTENTION_TAGS,
+} from './viewModel/AttentionTagRule';
+import {
+  AttentionMarkerColor,
   DEFAULT_INNER_ATTENTION_RING_COLOR,
   DEFAULT_OUTER_ATTENTION_RING_COLOR,
-} from './viewModel/AttentionRingColor';
+  DEFAULT_SQUARE_ATTENTION_COLOR,
+} from './viewModel/AttentionMarkerColor';
 
 /**
  * Seconds without any user interaction before the focused document's V3
@@ -60,7 +66,7 @@ export const DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES = true;
 
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,
-// heatmap follows folder notes, attention ring tags + colors) and
+// heatmap follows folder notes, attention marker tags + colors) and
 // the heatmap view's config panel (heatmap — persisted through
 // HeatmapConfigStore).
 export interface VisitHistoryPluginSettings {
@@ -75,10 +81,14 @@ export interface VisitHistoryPluginSettings {
   attentionTags: string[];
   /** Same as `attentionTags`, for the INNER ring (drawn inside the outer ring's hole). */
   innerAttentionTags: string[];
-  /** Outer attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  /** Outer attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
   attentionRingColor: string;
-  /** Inner attention ring stroke color, `#rrggbb` (AttentionRingColor). */
+  /** Inner attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
   innerAttentionRingColor: string;
+  /** Same as `attentionTags`, for the SQUARE mark (filled, drawn behind the rings). */
+  squareAttentionTags: string[];
+  /** Square attention mark fill color, `#rrggbb` (AttentionMarkerColor). */
+  squareAttentionColor: string;
   heatmap: HeatmapConfig;
 }
 
@@ -100,8 +110,10 @@ export class SettingsSanitizer {
         : DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
       attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags, DEFAULT_ATTENTION_TAGS),
       innerAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.innerAttentionTags, DEFAULT_INNER_ATTENTION_TAGS),
-      attentionRingColor: AttentionRingColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
-      innerAttentionRingColor: AttentionRingColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
+      attentionRingColor: AttentionMarkerColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
+      innerAttentionRingColor: AttentionMarkerColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
+      squareAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.squareAttentionTags, DEFAULT_SQUARE_ATTENTION_TAGS),
+      squareAttentionColor: AttentionMarkerColor.orDefault(raw.squareAttentionColor, DEFAULT_SQUARE_ATTENTION_COLOR),
       heatmap: HeatmapConfigSanitizer.sanitize(raw.heatmap),
     };
   }
