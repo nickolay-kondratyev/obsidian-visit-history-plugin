@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-15T20:36:46Z
 id: tid_aa2o9a2m5w9qpe_e
 title: "Heatmap: attention marks on grouped (collapsed) folder tiles"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-15T20:30:39Z
-status_updated_iso: 2026-12-15T20:30:39Z
+status_updated_iso: 2026-12-15T20:36:46Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
