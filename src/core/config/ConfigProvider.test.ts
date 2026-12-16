@@ -7,6 +7,7 @@ type MutableHost = ConfigSettingsHost & {
     idleTimeoutSeconds: number;
     minFocusSecondsToRecord: number;
     heatmapFollowsFolderNotes: boolean;
+    showHeatmapStatusBarButton: boolean;
     attentionTags: string[];
     innerAttentionTags: string[];
     attentionRingColor: string;
@@ -21,6 +22,7 @@ function makeHost(idleTimeoutSeconds: number, minFocusSecondsToRecord = 2): Muta
     idleTimeoutSeconds,
     minFocusSecondsToRecord,
     heatmapFollowsFolderNotes: true,
+    showHeatmapStatusBarButton: true,
     attentionTags: ['#decision'],
     innerAttentionTags: ['#wait'],
     attentionRingColor: '#e9973f',
@@ -103,6 +105,16 @@ describe(ConfigProviderDefault.name, () => {
       const provider = new ConfigProviderDefault(host, {});
       host.settings.heatmapFollowsFolderNotes = false;
       expect(provider.isHeatmapFollowingFolderNotes()).toBe(false);
+    });
+  });
+
+  describe('isHeatmapStatusBarButtonShown', () => {
+    // Live-read: a settings-tab toggle shows/hides the button at once.
+    it('should reflect a live settings change', () => {
+      const host = makeHost(180);
+      const provider = new ConfigProviderDefault(host, {});
+      host.settings.showHeatmapStatusBarButton = false;
+      expect(provider.isHeatmapStatusBarButtonShown()).toBe(false);
     });
   });
 

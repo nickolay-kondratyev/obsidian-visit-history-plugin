@@ -64,15 +64,23 @@ export class MinFocusSecondsToRecord {
  */
 export const DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES = true;
 
+/**
+ * Whether the status bar shows the button that opens the heatmap at the folder
+ * last viewed in any heatmap (desktop only: the mobile apps have no status bar). On by default.
+ */
+export const DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON = true;
+
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,
-// heatmap follows folder notes, attention marker tags + colors) and
+// heatmap follows folder notes, heatmap status bar button, attention marker
+// tags + colors) and
 // the heatmap view's config panel (heatmap — persisted through
 // HeatmapConfigStore).
 export interface VisitHistoryPluginSettings {
   idleTimeoutSeconds: number;
   minFocusSecondsToRecord: number;
   heatmapFollowsFolderNotes: boolean;
+  showHeatmapStatusBarButton: boolean;
   /**
    * Heatmap file tiles whose note carries any of these tags get the OUTER
    * attention ring (AttentionTagRule). Canonical: `#`-prefixed, ci-deduped.
@@ -108,6 +116,9 @@ export class SettingsSanitizer {
       heatmapFollowsFolderNotes: typeof raw.heatmapFollowsFolderNotes === 'boolean'
         ? raw.heatmapFollowsFolderNotes
         : DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
+      showHeatmapStatusBarButton: typeof raw.showHeatmapStatusBarButton === 'boolean'
+        ? raw.showHeatmapStatusBarButton
+        : DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
       attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags, DEFAULT_ATTENTION_TAGS),
       innerAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.innerAttentionTags, DEFAULT_INNER_ATTENTION_TAGS),
       attentionRingColor: AttentionMarkerColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),

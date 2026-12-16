@@ -4,6 +4,7 @@ import {
   DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
   DEFAULT_IDLE_TIMEOUT_SECONDS,
   DEFAULT_MIN_FOCUS_SECONDS_TO_RECORD,
+  DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
   IdleTimeoutSeconds,
   MIN_IDLE_TIMEOUT_SECONDS,
   MinFocusSecondsToRecord,
@@ -66,6 +67,10 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     'When you open a folder note — a note named like its folder, inside it '
     + '(Projects/Projects.md) or next to it (Projects.md beside Projects) — '
     + 'open heatmaps drill into that folder.';
+  private static readonly STATUS_BAR_BUTTON_NAME = 'Show heatmap button in status bar';
+  private static readonly STATUS_BAR_BUTTON_DESC =
+    'A button in the status bar opens the heatmap at the folder you last '
+    + 'viewed in any heatmap. Desktop only: the mobile apps have no status bar.';
   private static readonly ATTENTION_MARKERS_HEADING = 'Heatmap attention markers';
   private static readonly OUTER_RING_TAGS_NAME = 'Outer ring tags';
   private static readonly OUTER_RING_TAGS_DESC =
@@ -161,6 +166,15 @@ export class VisitHistorySettingTab extends PluginSettingTab {
         },
       },
       {
+        name: VisitHistorySettingTab.STATUS_BAR_BUTTON_NAME,
+        desc: VisitHistorySettingTab.STATUS_BAR_BUTTON_DESC,
+        control: {
+          type: 'toggle',
+          key: 'showHeatmapStatusBarButton',
+          defaultValue: DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
+        },
+      },
+      {
         type: 'group',
         heading: VisitHistorySettingTab.ATTENTION_MARKERS_HEADING,
         items: [
@@ -241,8 +255,9 @@ export class VisitHistorySettingTab extends PluginSettingTab {
   /**
    * Persist a declarative control value through the plugin's own save path
    * (single, explicit save; live-applied because the config seam reads the
-   * settings live). Key-generic for `idleTimeoutSeconds`,
-   * `minFocusSecondsToRecord`, `heatmapFollowsFolderNotes`; the attention tag
+   * settings live; saveSettings applies the status bar button). Key-generic for
+   * `idleTimeoutSeconds`, `minFocusSecondsToRecord`, `heatmapFollowsFolderNotes`,
+   * `showHeatmapStatusBarButton`; the attention tag
    * lists are parsed from text, and they and the marker colors re-render open heatmaps.
    */
   async setControlValue(key: string, value: unknown): Promise<void> {
@@ -306,6 +321,7 @@ export class VisitHistorySettingTab extends PluginSettingTab {
     this.displayIdleTimeoutSetting();
     this.displayMinFocusSetting();
     this.displayFollowFolderNotesSetting();
+    this.displayStatusBarButtonSetting();
 
     new Setting(this.containerEl)
       .setName(VisitHistorySettingTab.ATTENTION_MARKERS_HEADING)
@@ -384,6 +400,18 @@ export class VisitHistorySettingTab extends PluginSettingTab {
         .setValue(this.visitHistoryPlugin.settings.heatmapFollowsFolderNotes)
         .onChange(async (value) => {
           this.visitHistoryPlugin.settings.heatmapFollowsFolderNotes = value;
+          await this.visitHistoryPlugin.saveSettings();
+        }));
+  }
+
+  private displayStatusBarButtonSetting(): void {
+    new Setting(this.containerEl)
+      .setName(VisitHistorySettingTab.STATUS_BAR_BUTTON_NAME)
+      .setDesc(VisitHistorySettingTab.STATUS_BAR_BUTTON_DESC)
+      .addToggle(toggle => toggle
+        .setValue(this.visitHistoryPlugin.settings.showHeatmapStatusBarButton)
+        .onChange(async (value) => {
+          this.visitHistoryPlugin.settings.showHeatmapStatusBarButton = value;
           await this.visitHistoryPlugin.saveSettings();
         }));
   }

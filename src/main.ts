@@ -9,7 +9,9 @@ import { VhUserScopeMigrationService } from './core/service/migration/VhUserScop
 import { UserNotifier } from './core/util/userComm/UserNotifier';
 import { UserNotifierDefault } from './core/util/userComm/impl/UserNotifierDefault';
 import { CSS_CLASS_HEATMAP_ACTIVE, VaultTreemapView, VIEW_TYPE_TREEMAP } from './view/VaultTreemapView';
-import { VaultRootHeatmapFinder } from './view/VaultRootHeatmapFinder';
+import { HeatmapLeafCandidate, HeatmapLeafFinder } from './view/HeatmapLeafFinder';
+import { HeatmapViewStateCodec } from './viewModel/HeatmapViewState';
+import { HeatmapStatusBarButton } from './statusBar/HeatmapStatusBarButton';
 import { VisitHistorySettingTab } from './settingsTab/VisitHistorySettingTab';
 import { INLINE_NOTE_ACTION_NAME } from './core/service/inlineNote/impl/ModalInlineNoteDialogs';
 import { ReadingViewEmbedIconProcessor } from './editorChrome/embedInlineIcon/ReadingViewEmbedIconProcessor';
@@ -29,6 +31,8 @@ export default class VisitHistoryPlugin extends Plugin {
   api: VisitHistoryApi | undefined;
   // Optional: onunload must not throw when onload failed before wiring.
   private factory?: PluginFactory;
+  // Optional: wired in onload (initVaultTreeMapView); saveSettings tolerates its absence.
+  private heatmapStatusBarButton?: HeatmapStatusBarButton;
   // Guards pinUserNameAndStartRecording: its awaits (modal, migration) can
   // straddle a plugin unload, and activating recording on an unloaded
   // Component would leak its registered listeners forever.
@@ -162,6 +166,20 @@ export default class VisitHistoryPlugin extends Plugin {
       });
     };
 
+    /**
+     * Shows an existing heatmap leaf AND makes it the active leaf. WHY both:
+     * revealLeaf only selects the tab (verified on 1.12.7) — the previously
+     * active note would stay active (status bar, commands, focus tracking).
+     */
+    const revealAndActivate = (leaf: WorkspaceLeaf) => {
+      // Activate only once revealed: revealLeaf first loads a deferred leaf.
+      void this.app.workspace.revealLeaf(leaf)
+        .then(() => this.app.workspace.setActiveLeaf(leaf, { focus: true }))
+        // WHY: a leaf closed between lookup and reveal (or a failing deferred
+        // load) must not surface as an unhandled rejection.
+        .catch((error: unknown) => console.error('[VHP][main] heatmap reveal failed', error));
+    };
+
     // Vault-level open (command + ribbon): if a vault-level heatmap is already
     // open AND currently at the vault root, reveal it silently instead of
     // opening a duplicate. A drilled-in vault-level view does NOT block a fresh
@@ -169,8 +187,7 @@ export default class VisitHistoryPlugin extends Plugin {
     const revealOrOpenVaultHeatmap = () => {
       const existing = this.findVaultRootHeatmapLeaf();
       if (existing !== null) {
-        // revealLeaf returns a Promise (Obsidian ≥1.7.2); we don't await it.
-        void this.app.workspace.revealLeaf(existing);
+        revealAndActivate(existing);
         return;
       }
       openHeatmap();
@@ -183,6 +200,29 @@ export default class VisitHistoryPlugin extends Plugin {
     });
 
     this.addRibbonIcon('layout-grid', 'Open vault heatmap', () => revealOrOpenVaultHeatmap());
+
+    // Status-bar button: reopen the heatmap at the folder last viewed in ANY
+    // heatmap. A heatmap already showing that folder is revealed instead of
+    // duplicated; the vault root reuses the vault-level open (and its dedupe).
+    const openHeatmapAtLastFolder = () => {
+      const folderPath = pluginFactory.lastHeatmapFolderStore.get();
+      if (folderPath === undefined) {
+        revealOrOpenVaultHeatmap();
+        return;
+      }
+      const existing = HeatmapLeafFinder.firstLeafAtFolder(this.heatmapLeafCandidates(), folderPath);
+      if (existing !== null) {
+        revealAndActivate(existing);
+        return;
+      }
+      openHeatmap(folderPath);
+    };
+    this.heatmapStatusBarButton = new HeatmapStatusBarButton(
+      this,
+      pluginFactory.lastHeatmapFolderStore,
+      () => pluginFactory.configProvider.isHeatmapStatusBarButtonShown(),
+      openHeatmapAtLastFolder,
+    );
 
     // Hide the status bar while the heatmap view is the ACTIVE view.
     // CSS-only (body class → styles.css): removing the class restores the
@@ -280,26 +320,38 @@ export default class VisitHistoryPlugin extends Plugin {
     this.registerEditorExtension(LivePreviewEmbedIconExtension.create(pluginFactory.embedInlineIconDecorator));
   }
 
-  /**
-   * The open vault-level heatmap leaf currently at the vault root (spans
-   * popouts — getLeavesOfType enumerates all windows), or null when none.
-   * Non-treemap views are filtered out via the instanceof narrow at the
-   * Obsidian boundary; the selection itself is delegated to the pure finder.
-   */
+  /** The open vault-level heatmap leaf currently at the vault root, or null when none. */
   private findVaultRootHeatmapLeaf(): WorkspaceLeaf | null {
-    const candidates = this.app.workspace
+    return HeatmapLeafFinder.firstVaultRootLeaf(this.heatmapLeafCandidates());
+  }
+
+  /**
+   * Every open heatmap leaf (spans popouts — getLeavesOfType enumerates all
+   * windows) with the facts the pure HeatmapLeafFinder selects on.
+   */
+  private heatmapLeafCandidates(): HeatmapLeafCandidate<WorkspaceLeaf>[] {
+    return this.app.workspace
       .getLeavesOfType(VIEW_TYPE_TREEMAP)
-      .flatMap((leaf) => {
+      .map((leaf) => {
         const view = leaf.view;
-        return view instanceof VaultTreemapView
-          ? [{
-              leaf,
-              isVaultLevel: view.isVaultLevel(),
-              isAtVaultRoot: view.isAtVaultRoot(),
-            }]
-          : [];
+        if (view instanceof VaultTreemapView) {
+          return {
+            leaf,
+            isVaultLevel: view.isVaultLevel(),
+            isAtVaultRoot: view.isAtVaultRoot(),
+            currentFolderPath: view.getCurrentFolderPath(),
+          };
+        }
+        // Deferred (restored, never-shown background tab): no VaultTreemapView
+        // yet — read its saved state, else every restart would duplicate it.
+        const saved = HeatmapViewStateCodec.parse(leaf.getViewState().state);
+        return {
+          leaf,
+          isVaultLevel: saved.folderPath === undefined,
+          isAtVaultRoot: saved.currentFolderPath === undefined,
+          currentFolderPath: saved.currentFolderPath,
+        };
       });
-    return VaultRootHeatmapFinder.firstVaultRootLeaf(candidates);
   }
 
   onunload() {
@@ -320,5 +372,8 @@ export default class VisitHistoryPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    // Every settings save re-applies the button's visibility: the settings
+    // tab's toggle (declarative or imperative) then takes effect live.
+    this.heatmapStatusBarButton?.syncVisibility();
   }
 }

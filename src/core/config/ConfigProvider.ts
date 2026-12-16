@@ -27,6 +27,12 @@ export interface ConfigProvider {
   isHeatmapFollowingFolderNotes(): boolean;
 
   /**
+   * Whether the status bar shows the "open heatmap at last folder" button.
+   * Read live on each settings save (settings-tab toggle applies at once).
+   */
+  isHeatmapStatusBarButtonShown(): boolean;
+
+  /**
    * Note tags that put the OUTER attention ring on a heatmap file tile (canonical,
    * `#`-prefixed). Read per heatmap refresh; a settings change refreshes open heatmaps.
    */
@@ -51,6 +57,7 @@ export interface ConfigSettingsHost {
     readonly idleTimeoutSeconds: number;
     readonly minFocusSecondsToRecord: number;
     readonly heatmapFollowsFolderNotes: boolean;
+    readonly showHeatmapStatusBarButton: boolean;
     readonly attentionTags: readonly string[];
     readonly innerAttentionTags: readonly string[];
     readonly attentionRingColor: string;
@@ -93,6 +100,10 @@ export class ConfigProviderDefault implements ConfigProvider {
 
   isHeatmapFollowingFolderNotes(): boolean {
     return this.host.settings.heatmapFollowsFolderNotes;
+  }
+
+  isHeatmapStatusBarButtonShown(): boolean {
+    return this.host.settings.showHeatmapStatusBarButton;
   }
 
   getAttentionTags(): readonly string[] {

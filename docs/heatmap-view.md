@@ -1,15 +1,36 @@
 # Vault Heatmap View
 
 Zoomable treemap of the vault, colored by file activity. Opened via the
-`Open vault heatmap` command, the ribbon icon, or a folder's file-tree
-context menu ("Open heatmap for folder" — opens pre-drilled into that
+`Open vault heatmap` command, the ribbon icon, the status-bar button (see
+below), or a folder's file-tree context menu ("Open heatmap for folder" — opens pre-drilled into that
 folder; "back" still walks up through every ancestor to the vault root).
 
 A vault-level open (command / ribbon) that finds an existing vault-level
-heatmap CURRENTLY at the vault root reveals it silently instead of
-duplicating (`VaultRootHeatmapFinder` + `VaultTreemapView.isAtVaultRoot()`);
+heatmap CURRENTLY at the vault root reveals it instead of
+duplicating (`HeatmapLeafFinder` + `VaultTreemapView.isAtVaultRoot()`);
 a drilled-in vault view or any folder-targeted view never blocks a fresh
-open.
+open. A reveal also makes the leaf ACTIVE (`revealLeaf` alone only selects
+the tab — the old note would stay active). A deferred (restored,
+never-shown) leaf counts too, via its saved view state.
+
+## Status-bar button (open at last folder)
+
+A `layout-grid` status-bar item (`statusBar/HeatmapStatusBarButton`) opens
+the heatmap at the folder last viewed in ANY heatmap. Every view reports its
+drill folder (`VaultTreemapView.handleFolderPathChange`, incl. App's mount
+report of its start folder) into `LastHeatmapFolderStore` — vault-scoped
+localStorage (`app.saveLocalStorage`: per vault and per device, never synced;
+undefined = vault root). The tooltip names the target (`HeatmapStatusBarLabel`:
+"Open heatmap: <folder>" / "Open vault heatmap"). Click: a heatmap CURRENTLY
+at that folder (vault-level or folder-targeted) is revealed
+(`HeatmapLeafFinder.firstLeafAtFolder`), else a new folder-targeted heatmap
+opens there (a deleted folder renders its nearest existing ancestor); the
+vault root goes through the vault-level open + dedupe above. Setting
+`showHeatmapStatusBarButton` (default on) shows/hides it live — every
+`saveSettings` re-syncs the item, created once and only toggled. Desktop
+only: the mobile apps have no status bar (ribbon/command remain). Like
+the rest of the status bar, it is hidden while a heatmap is the active view.
+e2e: `heatmapStatusBarButton.e2e.ts`.
 
 While a heatmap view is the active view, Obsidian's status bar is hidden:
 an `active-leaf-change` listener in `main.ts` toggles the

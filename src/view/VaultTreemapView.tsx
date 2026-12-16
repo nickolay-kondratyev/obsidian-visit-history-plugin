@@ -96,6 +96,7 @@ export class VaultTreemapView extends ItemView {
   }
 
   // ── Duplicate-open guard surface (read by main.ts) ────────────────────
+  // (vault-root dedupe + status-bar "open at last folder" reveal)
 
   /** Vault-LEVEL heatmap (no target folder) vs. a folder-targeted one. */
   isVaultLevel(): boolean {
@@ -107,11 +108,19 @@ export class VaultTreemapView extends ItemView {
     return this.atVaultRoot;
   }
 
+  /** Folder the view is currently drilled into; undefined = vault root. */
+  getCurrentFolderPath(): string | undefined {
+    return this.currentFolderPath;
+  }
+
   private readonly handleAtVaultRootChange = (atRoot: boolean): void => {
     this.atVaultRoot = atRoot;
   };
 
   private readonly handleFolderPathChange = (folderPath: string | undefined): void => {
+    // Before the dedupe: App's mount report of its START folder equals the
+    // value setState pre-set, yet opening/restoring a heatmap there IS viewing it.
+    this.pluginFactory.lastHeatmapFolderStore.set(folderPath);
     if (folderPath === this.currentFolderPath) return;
     this.currentFolderPath = folderPath;
     // Debounced by Obsidian; getState is read at save time.

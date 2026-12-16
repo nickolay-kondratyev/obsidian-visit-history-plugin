@@ -54,6 +54,7 @@ src/
   settings.ts              # Persisted settings: idleTimeoutSeconds (default 180, min 5),
                            # minFocusSecondsToRecord (default 2, min 0; 0 disables)
                            # + heatmapFollowsFolderNotes (default on)
+                           # + showHeatmapStatusBarButton (default on, live)
                            # + attentionTags / innerAttentionTags (outer / inner ring
                            # tags; default #decision, #action / #wait) + ring colors
                            # attentionRingColor / innerAttentionRingColor (#rrggbb)
@@ -163,9 +164,12 @@ src/
                             # DesktopOsInfo + DevOverridesFileSource),
                             # userComm/ (UserNotifier)
 
+  statusBar/                # HeatmapStatusBarButton (Obsidian boundary): status-bar
+                            # item → heatmap at the last viewed folder
+
   settingsTab/              # VisitHistorySettingTab (Settings → Visit History):
                             # idle timeout, min focus time, heatmap follows folder
-                            # notes, attention marker tags + colors (persisted, apply live) +
+                            # notes, status bar button, attention marker tags + colors (persisted, apply live) +
                             # "File modifying actions" (doc id backfill) behind a
                             # ConfirmModal
 
@@ -183,8 +187,9 @@ src/
     VaultTreemapView.tsx    # Obsidian ItemView boundary — mounts React, handles vault events
     HeatmapRefreshScheduler.ts # Pure: when a vault change refreshes the view (debounce,
                             # deferred while hidden)
-    VaultRootHeatmapFinder.ts  # Pure (obsidian-free) selector: first vault-level
-                            # leaf at vault root, for the dedupe-reveal guard
+    HeatmapLeafFinder.ts    # Pure (obsidian-free) selector: first vault-level
+                            # leaf at vault root (dedupe-reveal guard) / first
+                            # leaf at a folder (status-bar button reveal)
     components/             # App (config + nav + filter state owner), TreemapViz
                             # (SVG treemap + zoom, filter empty-state w/ clear-
                             # filters CTA; zoom reset bridged to Header via ref),
@@ -234,6 +239,8 @@ src/
     HeatmapViewState.ts     # Heatmap leaf view state (open target + current drill) + codec
     HeatmapConfigStore.ts   # HeatmapConfigStore interface + PluginHeatmapConfigStore
                             # (debounced saveData; flush on unload)
+    LastHeatmapFolderStore.ts # Last folder viewed in any heatmap (vault-scoped
+                            # localStorage) + HeatmapStatusBarLabel.ts (tooltip text)
     FileOpener.ts           # IFileOpener interface + ObsidianFileOpener impl
 ```
 
@@ -255,7 +262,8 @@ src/
 - **VaultTreemapView** is the **only file** in `view/` that imports from `obsidian`. All React components are Obsidian-agnostic and receive data/callbacks as props.
 - **Heatmap follows folder notes** (setting `heatmapFollowsFolderNotes`, default on, live via `ConfigProvider`): opening a folder note (`FolderNoteRule`: inside `X/X.md` or sibling `X.md` beside `X/`; inside wins) drills every open heatmap into that folder; host → App via `registerFollowFolder`. Details: `docs/heatmap-view.md`.
 - **Attention marker**: file tiles get an OUTER donut when their note carries a tag from `attentionTags` and an INNER donut (in the outer hole; alone it takes the outer size) for `innerAttentionTags` (default `#wait`), and a filled SQUARE BEHIND the rings for `squareAttentionTags` (default `#fail`, `#failure`); colors `attentionRingColor`/`innerAttentionRingColor`/`squareAttentionColor` (default red; Settings tab only, not the in-view panel). `AttentionMarkerRule` (three `AttentionTagRule`s) decides, `TileLabelLayout` places (tile center; outer diameter 38% of the on-screen shorter side, clamped 20–64 px, hidden below 26 px; nested inner = half, hidden below 12 px; square side = outer diameter, drawn first so rings paint over it; labels keep full width and paint over it). Details: `docs/heatmap-view.md`.
-- **Vault-level open dedupes-then-reveals**: a command/ribbon `open-vault-heatmap` REVEALS an existing vault-level view that is CURRENTLY at vault root (silent `revealLeaf`, first-found on multiples) instead of duplicating; a drilled-in vault view or any folder-targeted open still opens fresh. `App` reports at-root via `onAtVaultRootChange` → `VaultTreemapView.isAtVaultRoot()`; pure obsidian-free `VaultRootHeatmapFinder` picks the leaf.
+- **Vault-level open dedupes-then-reveals**: a command/ribbon `open-vault-heatmap` REVEALS an existing vault-level view that is CURRENTLY at vault root (`revealLeaf`, then `setActiveLeaf` — `revealLeaf` alone only selects the tab; first-found on multiples; a deferred, never-shown leaf counts via its saved view state) instead of duplicating; a drilled-in vault view or any folder-targeted open still opens fresh. `App` reports at-root via `onAtVaultRootChange` → `VaultTreemapView.isAtVaultRoot()`; pure obsidian-free `HeatmapLeafFinder` picks the leaf.
+- **Status-bar button opens the heatmap at the last viewed folder** (setting `showHeatmapStatusBarButton`, default on, live — `saveSettings` re-syncs the once-created item): every view's reported drill folder → `LastHeatmapFolderStore` (vault-scoped `app.saveLocalStorage`; undefined = root). Click reveals+activates a heatmap currently at that folder (`HeatmapLeafFinder.firstLeafAtFolder`), else opens a folder-targeted one; the root uses the vault-level dedupe open. Desktop only (the mobile apps have no status bar). Details: `docs/heatmap-view.md`.
 - **Heatmap view is theme-aware end-to-end**: chrome AND treemap canvas colors derive from Obsidian theme vars (`--vt-*` mapping in `styles.css`; folder chrome via `color-mix` depth tiers `d1..d4`; folder headers outrank file names (heavier, never faint text); leaf labels white with dark halo via `paint-order: stroke`; `body.theme-light` swaps type fg tints). No hard-coded dark-only colors in view components — node styling lives in CSS classes, inline styles only for per-node computed fills.
 - **Heatmap config is sticky**: `App` owns a single `HeatmapConfig` and writes every change through `HeatmapConfigStore` into `settings.heatmap` (data.json) — saves debounced (slider drags), flushed on unload, sanitized on load. Every slider is a `BoundedValue`: its min/max bounds are user-editable and persist too. Hot/cold color thresholds: `ageUnit` (`minutes`|`hours`|`days`, default days) + `ageThresholds[unit]` = hot/cold sliders saved SEPARATELY per unit (never converted on switch); `LeafColorRule.settingsOf` turns the active unit into ms. Sanitizer reads legacy `hotDays`/`coldDays` → days, `hotHours`/`coldHours` → hours (cleanup after 2027-June).
 - **VH V3 (focus durations)** is the only history read/written, under `.plugin_data/visit_history/user/<user>/v3/focus_duration_per_device/<device>/<doc-id>.vh_v3` — one completed session per line: `<ISO start stamp> D:<millis>`. The doc id IS the filename (survives renames; no backlink indirection). The top dir is deliberately dot-hidden under `.plugin_data/` — Obsidian's file explorer/search never surface it and plugins reacting to visible-folder creation are not disturbed; the trade-off (accepted) is that Obsidian Sync skips dot-folders so history is per-device and does NOT sync (a reversal of the earlier visible-`__visit_history` stance — see the issue URL at `VhUserPaths.TOP_DIR`). Because the Vault API never yields files under a dot-folder, the active dir needs no `IsTrackedProvider` gate; that gate excludes the still-visible legacy leftovers (`__visit_history/`, `_visit_history/`). ALL VH I/O goes through `HiddenFileUtil` (DataAdapter; reaches dot paths the Vault API can't). Ids that are not filename-safe (`DocIdFilenameSafety.isFilenameSafeId`) are dropped at record time with `console.error` (null id, e.g. raw `.excalidraw`: dropped silently). `FocusDurationTracker` closes a session on navigation away (after a fixed 10 s unfocus grace — a same-doc refocus within grace continues the session so transient canvas-UI blips don't split it; the close is stamped at the ORIGINAL unfocus time, never inflating the duration), blur of the window HOSTING the doc (immediate, no grace; opening **Settings** in that window counts as a blur and closing it as a refocus → a NEW session — owner decision; Settings only, not other modals), idle timeout (setting `idleTimeoutSeconds`, default 180 s, min 5 s, live-read — no reload needed; duration then ends at the LAST interaction — owner decision; also enforced retroactively so OS sleep is never counted; interaction after idle starts a NEW session), or unload flush (hard app quit can lose the last open session — accepted). A **minimum focus time** gate (`MinDurationFilteringSink`, setting `minFocusSecondsToRecord`, default 2 s, min 0, live-read; 0 disables) drops any session shorter than the threshold BEFORE the recorder, so a quick in-and-out visit leaves NO trace at all — no `.vh_v3` line AND no `VisitStatsCache`/heatmap stats bump (owner decision; at the default, sub-2 s sessions incl. `D:0` pass-throughs are no longer recorded — a behavior change from older versions). Writes go through `VhV3DurationRecorder`'s single serialized chain.

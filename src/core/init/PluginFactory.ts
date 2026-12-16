@@ -22,6 +22,7 @@ import { DocIdService, DocIdServices } from 'stable-ids-for-obsidian';
 import { DocIdBackfillService, DocIdBackfillServiceDefault } from '../service/docId/DocIdBackfillService';
 import { VhStartupTasks } from './VhStartupTasks';
 import { HeatmapConfigStore, PluginHeatmapConfigStore } from '../../viewModel/HeatmapConfigStore';
+import { LastHeatmapFolderStore } from '../../viewModel/LastHeatmapFolderStore';
 import { ContentTermMatcher, ContentTermMatcherDefault } from '../../viewModel/ContentTermMatcher';
 import { UserNameProvider, UserNameProviderDefault } from '../service/visitHistoryService/user/UserNameProvider';
 import { ModalUserNamePrompt } from '../service/visitHistoryService/user/impl/ModalUserNamePrompt';
@@ -67,6 +68,8 @@ export class PluginFactory {
   readonly userNameProvider: UserNameProvider;
   /** Persists the heatmap view's config panel state across restarts. */
   readonly heatmapConfigStore: HeatmapConfigStore;
+  /** The folder last viewed in any heatmap (status-bar button target). */
+  readonly lastHeatmapFolderStore: LastHeatmapFolderStore;
   /** Resolves the heatmap's CONTENT filter terms to matching file paths. */
   readonly contentTermMatcher: ContentTermMatcher;
   /** Effective runtime config (settings + inert-in-prod dev overrides). */
@@ -113,6 +116,7 @@ export class PluginFactory {
     this.apiChangeNotifier = new VisitHistoryChangeNotifier();
     // A persisted heatmap config may change API colors (they mirror it).
     this.heatmapConfigStore = new PluginHeatmapConfigStore(plugin, () => this.apiChangeNotifier.notify());
+    this.lastHeatmapFolderStore = new LastHeatmapFolderStore(app);
 
     // Effective config seam. Dev overrides are read ONCE here (env-gated file);
     // absent in production, so the provider just returns live settings values.
