@@ -111,6 +111,23 @@ test.describe('status bar heatmap button', () => {
     expect(await heatmapLeafCount(h)).toBe(1);
   });
 
+  test('should sit left of every other status bar item', async () => {
+    h = await drillIntoFolderThenOpenNote();
+
+    // WHEN the visible status bar items are measured
+    const isLeftmost = await h.page.evaluate((selector) => {
+      const button = document.querySelector(selector);
+      if (!button) throw new Error('status bar button not found');
+      const buttonLeft = button.getBoundingClientRect().left;
+      return Array.from(document.querySelectorAll('.status-bar > *'))
+        .filter((el) => el !== button && el.getBoundingClientRect().width > 0)
+        .every((el) => el.getBoundingClientRect().left > buttonLeft);
+    }, STATUS_BAR_BUTTON);
+
+    // THEN the heatmap button is the leftmost one
+    expect(isLeftmost).toBe(true);
+  });
+
   test('should hide the button WHEN the setting is turned off', async () => {
     h = await drillIntoFolderThenOpenNote();
 

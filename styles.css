@@ -19,6 +19,13 @@ body.vault-heatmap-active .status-bar-mobile {
   display: none;
 }
 
+/* Status-bar heatmap button sits LEFTMOST of the status-bar items (owner
+   ask). `.status-bar` is a flex row, so `order` wins regardless of when
+   other plugins add their items (DOM prepend would not survive later adds). */
+.status-bar > .vault-heatmap-status-bar-button {
+  order: -1;
+}
+
 /* Embed "inline note" icon (src/editorChrome/embedInlineIcon/) — sits right
    beside Obsidian's own "open link" icon (.markdown-embed-link) in a note
    embed's top-right corner. Mirrors that icon's rules (Obsidian 1.12.7

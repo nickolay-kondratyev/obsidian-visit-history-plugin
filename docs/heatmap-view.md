@@ -15,7 +15,8 @@ never-shown) leaf counts too, via its saved view state.
 
 ## Status-bar button (open at last folder)
 
-A `layout-grid` status-bar item (`statusBar/HeatmapStatusBarButton`) opens
+A `layout-grid` status-bar item (`statusBar/HeatmapStatusBarButton`; leftmost
+of the status-bar items via CSS `order: -1` — owner ask) opens
 the heatmap at the folder last viewed in ANY heatmap. Every view reports its
 drill folder (`VaultTreemapView.handleFolderPathChange`, incl. App's mount
 report of its start folder) into `LastHeatmapFolderStore` — vault-scoped
