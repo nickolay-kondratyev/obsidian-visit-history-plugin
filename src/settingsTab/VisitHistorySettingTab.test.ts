@@ -13,6 +13,7 @@ import {
   DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
   DEFAULT_IDLE_TIMEOUT_SECONDS,
   DEFAULT_MIN_FOCUS_SECONDS_TO_RECORD,
+  DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
   MIN_IDLE_TIMEOUT_SECONDS,
 } from '../settings';
 import type VisitHistoryPlugin from '../main';
@@ -104,8 +105,13 @@ function followFolderNotesControl(): SettingToggleControl {
   return definition.control as SettingToggleControl;
 }
 
+function statusBarButtonControl(): SettingToggleControl {
+  const definition = buildTab().getSettingDefinitions()[3] as SettingDefinitionControl;
+  return definition.control as SettingToggleControl;
+}
+
 function attentionMarkersGroup(): SettingDefinitionGroup {
-  return buildTab().getSettingDefinitions()[3] as SettingDefinitionGroup;
+  return buildTab().getSettingDefinitions()[4] as SettingDefinitionGroup;
 }
 
 /** Item `index` of the attention-markers group: 0 outer tags, 1 outer color, 2 inner tags, 3 inner color, 4 square tags, 5 square color. */
@@ -138,7 +144,7 @@ function squareColorControl(): SettingColorControl {
 }
 
 function backfillGroup(): SettingDefinitionGroup {
-  return buildTab().getSettingDefinitions()[4] as SettingDefinitionGroup;
+  return buildTab().getSettingDefinitions()[5] as SettingDefinitionGroup;
 }
 
 describe('VisitHistorySettingTab', () => {
@@ -253,6 +259,18 @@ describe('VisitHistorySettingTab', () => {
 
     it('should default the follow-folder-notes control to the shared default', () => {
       expect(followFolderNotesControl().defaultValue).toBe(DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES);
+    });
+
+    it('should expose the status-bar-button control as a toggle', () => {
+      expect(statusBarButtonControl().type).toBe('toggle');
+    });
+
+    it('should bind the status-bar-button control to the persisted settings key', () => {
+      expect(statusBarButtonControl().key).toBe('showHeatmapStatusBarButton');
+    });
+
+    it('should default the status-bar-button control to the shared default', () => {
+      expect(statusBarButtonControl().defaultValue).toBe(DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON);
     });
 
     it('should expose the attention-tags control as a text input', () => {

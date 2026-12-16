@@ -518,6 +518,8 @@ declare global {
   interface ObsidianLeaf {
     openFile(file: unknown, openState?: { active: boolean }): Promise<void>;
     setViewState(viewState: { type: string; active?: boolean; state?: Record<string, unknown> }): Promise<void>;
+    /** Closes the tab. */
+    detach(): void;
     /** The tab's own container — kept across the views it shows. */
     containerEl: HTMLElement;
     view: {

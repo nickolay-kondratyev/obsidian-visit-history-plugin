@@ -8,8 +8,9 @@ function candidate(
   leaf: Leaf,
   isVaultLevel: boolean,
   isAtVaultRoot: boolean,
+  currentFolderPath?: string,
 ): HeatmapLeafCandidate<Leaf> {
-  return { leaf, isVaultLevel, isAtVaultRoot };
+  return { leaf, isVaultLevel, isAtVaultRoot, currentFolderPath };
 }
 
 describe('HeatmapLeafFinder', () => {
@@ -67,6 +68,49 @@ describe('HeatmapLeafFinder', () => {
       const result = HeatmapLeafFinder.firstVaultRootLeaf([]);
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe('firstLeafAtFolder', () => {
+    it('should return a vault-level leaf currently drilled into the folder', () => {
+      const drilled = candidate('drilled-leaf', true, false, 'Projects/Alpha');
+
+      const result = HeatmapLeafFinder.firstLeafAtFolder([drilled], 'Projects/Alpha');
+
+      expect(result).toBe('drilled-leaf');
+    });
+
+    it('should return a folder-targeted leaf currently at the folder', () => {
+      const folderTargeted = candidate('folder-leaf', false, true, 'Projects');
+
+      const result = HeatmapLeafFinder.firstLeafAtFolder([folderTargeted], 'Projects');
+
+      expect(result).toBe('folder-leaf');
+    });
+
+    it('should return null when a leaf is only at an ancestor of the folder', () => {
+      const ancestor = candidate('ancestor-leaf', true, false, 'Projects');
+
+      const result = HeatmapLeafFinder.firstLeafAtFolder([ancestor], 'Projects/Alpha');
+
+      expect(result).toBeNull();
+    });
+
+    it('should return null when the only leaf is at the vault root', () => {
+      const atRoot = candidate('vault-root-leaf', true, true, undefined);
+
+      const result = HeatmapLeafFinder.firstLeafAtFolder([atRoot], 'Projects');
+
+      expect(result).toBeNull();
+    });
+
+    it('should return the FIRST matching leaf when multiple leaves are at the folder', () => {
+      const first = candidate('first-leaf', true, false, 'Projects');
+      const second = candidate('second-leaf', false, true, 'Projects');
+
+      const result = HeatmapLeafFinder.firstLeafAtFolder([first, second], 'Projects');
+
+      expect(result).toBe('first-leaf');
     });
   });
 });

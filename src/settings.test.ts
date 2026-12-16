@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES,
+  DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
   DEFAULT_IDLE_TIMEOUT_SECONDS,
   DEFAULT_MIN_FOCUS_SECONDS_TO_RECORD,
   IdleTimeoutSeconds,
@@ -218,6 +219,30 @@ describe('SettingsSanitizer', () => {
       const settings = SettingsSanitizer.sanitize({ heatmapFollowsFolderNotes: 'no' });
       // THEN the default applies
       expect(settings.heatmapFollowsFolderNotes).toBe(DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES);
+    });
+
+    it('should show the heatmap status bar button by default (older data.json)', () => {
+      // GIVEN persisted data without the key
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ idleTimeoutSeconds: 600 });
+      // THEN the button is shown
+      expect(settings.showHeatmapStatusBarButton).toBe(true);
+    });
+
+    it('should keep a persisted OFF heatmap status bar button', () => {
+      // GIVEN the user turned it off
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ showHeatmapStatusBarButton: false });
+      // THEN it stays off
+      expect(settings.showHeatmapStatusBarButton).toBe(false);
+    });
+
+    it('should fall back to the default heatmap status bar button for a non-boolean value', () => {
+      // GIVEN a corrupt value (hand-edited data.json)
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize({ showHeatmapStatusBarButton: 'no' });
+      // THEN the default applies
+      expect(settings.showHeatmapStatusBarButton).toBe(DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON);
     });
 
     it('should default the attention tags when the key is missing (older data.json)', () => {
