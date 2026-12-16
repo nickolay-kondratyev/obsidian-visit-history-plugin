@@ -9,7 +9,7 @@ import { VhUserScopeMigrationService } from './core/service/migration/VhUserScop
 import { UserNotifier } from './core/util/userComm/UserNotifier';
 import { UserNotifierDefault } from './core/util/userComm/impl/UserNotifierDefault';
 import { CSS_CLASS_HEATMAP_ACTIVE, VaultTreemapView, VIEW_TYPE_TREEMAP } from './view/VaultTreemapView';
-import { VaultRootHeatmapFinder } from './view/VaultRootHeatmapFinder';
+import { HeatmapLeafFinder } from './view/HeatmapLeafFinder';
 import { VisitHistorySettingTab } from './settingsTab/VisitHistorySettingTab';
 import { INLINE_NOTE_ACTION_NAME } from './core/service/inlineNote/impl/ModalInlineNoteDialogs';
 import { ReadingViewEmbedIconProcessor } from './editorChrome/embedInlineIcon/ReadingViewEmbedIconProcessor';
@@ -299,7 +299,7 @@ export default class VisitHistoryPlugin extends Plugin {
             }]
           : [];
       });
-    return VaultRootHeatmapFinder.firstVaultRootLeaf(candidates);
+    return HeatmapLeafFinder.firstVaultRootLeaf(candidates);
   }
 
   onunload() {

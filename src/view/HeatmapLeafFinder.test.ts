@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeatmapLeafCandidate, VaultRootHeatmapFinder } from './VaultRootHeatmapFinder';
+import { HeatmapLeafCandidate, HeatmapLeafFinder } from './HeatmapLeafFinder';
 
 /** A leaf handle is opaque to the finder — a tagged string suffices in tests. */
 type Leaf = string;
@@ -12,12 +12,12 @@ function candidate(
   return { leaf, isVaultLevel, isAtVaultRoot };
 }
 
-describe('VaultRootHeatmapFinder', () => {
+describe('HeatmapLeafFinder', () => {
   describe('firstVaultRootLeaf', () => {
     it('should return the leaf when a vault-level view is at the vault root', () => {
       const atRoot = candidate('vault-root-leaf', true, true);
 
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([atRoot]);
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([atRoot]);
 
       expect(result).toBe('vault-root-leaf');
     });
@@ -25,7 +25,7 @@ describe('VaultRootHeatmapFinder', () => {
     it('should return null when the only vault-level view is drilled into a folder', () => {
       const drilledIn = candidate('drilled-leaf', true, false);
 
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([drilledIn]);
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([drilledIn]);
 
       expect(result).toBeNull();
     });
@@ -35,7 +35,7 @@ describe('VaultRootHeatmapFinder', () => {
       // even though its own view happens to render its target folder's root.
       const folderTargeted = candidate('folder-leaf', false, true);
 
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([folderTargeted]);
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([folderTargeted]);
 
       expect(result).toBeNull();
     });
@@ -44,7 +44,7 @@ describe('VaultRootHeatmapFinder', () => {
       const first = candidate('first-leaf', true, true);
       const second = candidate('second-leaf', true, true);
 
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([first, second]);
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([first, second]);
 
       expect(result).toBe('first-leaf');
     });
@@ -54,7 +54,7 @@ describe('VaultRootHeatmapFinder', () => {
       const folderTargeted = candidate('folder-leaf', false, true);
       const atRoot = candidate('vault-root-leaf', true, true);
 
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([
         drilledIn,
         folderTargeted,
         atRoot,
@@ -64,7 +64,7 @@ describe('VaultRootHeatmapFinder', () => {
     });
 
     it('should return null when there are no candidate leaves', () => {
-      const result = VaultRootHeatmapFinder.firstVaultRootLeaf([]);
+      const result = HeatmapLeafFinder.firstVaultRootLeaf([]);
 
       expect(result).toBeNull();
     });

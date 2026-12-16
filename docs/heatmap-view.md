@@ -7,7 +7,7 @@ folder; "back" still walks up through every ancestor to the vault root).
 
 A vault-level open (command / ribbon) that finds an existing vault-level
 heatmap CURRENTLY at the vault root reveals it silently instead of
-duplicating (`VaultRootHeatmapFinder` + `VaultTreemapView.isAtVaultRoot()`);
+duplicating (`HeatmapLeafFinder` + `VaultTreemapView.isAtVaultRoot()`);
 a drilled-in vault view or any folder-targeted view never blocks a fresh
 open.
 

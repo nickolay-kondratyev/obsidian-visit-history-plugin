@@ -20,7 +20,7 @@ export interface HeatmapLeafCandidate<L> {
  * is CURRENTLY at the vault root — a drilled-in or folder-targeted view never
  * blocks a fresh vault-level open (owner decision).
  */
-export class VaultRootHeatmapFinder {
+export class HeatmapLeafFinder {
   private constructor() {}
 
   /**
