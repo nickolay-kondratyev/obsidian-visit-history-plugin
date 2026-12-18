@@ -10,12 +10,7 @@ import {
   SettingsSanitizer,
 } from './settings';
 import { DEFAULT_HEATMAP_CONFIG } from './viewModel/heatmapConfig';
-import { DEFAULT_ATTENTION_TAGS, DEFAULT_INNER_ATTENTION_TAGS, DEFAULT_SQUARE_ATTENTION_TAGS } from './viewModel/AttentionTagRule';
-import {
-  DEFAULT_INNER_ATTENTION_RING_COLOR,
-  DEFAULT_OUTER_ATTENTION_RING_COLOR,
-  DEFAULT_SQUARE_ATTENTION_COLOR,
-} from './viewModel/AttentionMarkerColor';
+import { AttentionMarkerDefaults } from './viewModel/AttentionMarkerSetting';
 
 describe('IdleTimeoutSeconds', () => {
   describe('isValid', () => {
@@ -245,149 +240,31 @@ describe('SettingsSanitizer', () => {
       expect(settings.showHeatmapStatusBarButton).toBe(DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON);
     });
 
-    it('should default the attention tags when the key is missing (older data.json)', () => {
-      // GIVEN persisted data without the key
+    it('should give the default attention markers when none are stored (fresh install)', () => {
+      // GIVEN no stored data — deep validation is covered by AttentionMarkerSettingsSanitizer's tests
       // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ idleTimeoutSeconds: 600 });
-      // THEN the defaults apply
-      expect(settings.attentionTags).toEqual(DEFAULT_ATTENTION_TAGS);
+      const settings = SettingsSanitizer.sanitize(undefined);
+      // THEN the three default markers apply
+      expect(settings.attentionMarkers).toEqual(AttentionMarkerDefaults.markers());
     });
 
-    it('should fall back to the default attention tags for a non-array value', () => {
-      // GIVEN a corrupt value (hand-edited data.json)
-      // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ attentionTags: '#decision' });
-      // THEN the defaults apply
-      expect(settings.attentionTags).toEqual(DEFAULT_ATTENTION_TAGS);
-    });
-
-    it('should keep an empty attention-tag list (user turned the marker off)', () => {
-      // GIVEN the user cleared the field
-      // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ attentionTags: [] });
-      // THEN it stays empty
-      expect(settings.attentionTags).toEqual([]);
-    });
-
-    it('should split a persisted entry holding several tags, like the settings text field', () => {
-      // GIVEN a hand-edited entry with two space-separated tags
-      // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ attentionTags: ['decision action'] });
-      // THEN each tag stands alone
-      expect(settings.attentionTags).toEqual(['#decision', '#action']);
-    });
-
-    it('should normalize persisted attention tags and drop non-strings', () => {
-      // GIVEN hand-edited tags: missing '#', padding, ci-duplicate, a number
-      // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ attentionTags: [' todo', 42, '#Todo', '#review'] });
-      // THEN the canonical list remains
-      expect(settings.attentionTags).toEqual(['#todo', '#review']);
-    });
-
-    it('should default the inner attention tags to #wait when the key is missing (older data.json)', () => {
+    it('should build the markers from the legacy keys (delegation wired)', () => {
       const settings = SettingsSanitizer.sanitize({ attentionTags: ['#todo'] });
 
-      expect(settings.innerAttentionTags).toEqual(DEFAULT_INNER_ATTENTION_TAGS);
+      expect(settings.attentionMarkers[1]?.tags).toEqual(['#todo']);
     });
 
-    it('should fall back to the default inner attention tags for a non-array value', () => {
-      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: 'wait' });
-
-      expect(settings.innerAttentionTags).toEqual(DEFAULT_INNER_ATTENTION_TAGS);
-    });
-
-    it('should keep an empty inner attention-tag list (user turned the inner ring off)', () => {
-      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: [] });
-
-      expect(settings.innerAttentionTags).toEqual([]);
-    });
-
-    it('should normalize persisted inner attention tags like the outer ones', () => {
-      const settings = SettingsSanitizer.sanitize({ innerAttentionTags: [' blocked', 7, '#Blocked', 'wait later'] });
-
-      expect(settings.innerAttentionTags).toEqual(['#blocked', '#wait', '#later']);
-    });
-
-    it('should default the outer ring color when the key is missing', () => {
-      const settings = SettingsSanitizer.sanitize({});
-
-      expect(settings.attentionRingColor).toBe(DEFAULT_OUTER_ATTENTION_RING_COLOR);
-    });
-
-    it('should default the inner ring color when the key is missing', () => {
-      const settings = SettingsSanitizer.sanitize({});
-
-      expect(settings.innerAttentionRingColor).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
-    });
-
-    it('should keep a valid outer ring color, lowercased', () => {
-      const settings = SettingsSanitizer.sanitize({ attentionRingColor: '#A1B2C3' });
-
-      expect(settings.attentionRingColor).toBe('#a1b2c3');
-    });
-
-    it('should keep a valid inner ring color', () => {
-      const settings = SettingsSanitizer.sanitize({ innerAttentionRingColor: '#00ff00' });
-
-      expect(settings.innerAttentionRingColor).toBe('#00ff00');
-    });
-
-    it.each([['red'], ['#fff'], ['#12345g'], [42], [null]])(
-      'should fall back to the default outer ring color for invalid %s',
-      (value) => {
-        const settings = SettingsSanitizer.sanitize({ attentionRingColor: value });
-
-        expect(settings.attentionRingColor).toBe(DEFAULT_OUTER_ATTENTION_RING_COLOR);
-      },
-    );
-
-    it('should fall back to the default inner ring color for an invalid value', () => {
-      const settings = SettingsSanitizer.sanitize({ innerAttentionRingColor: 'magenta' });
-
-      expect(settings.innerAttentionRingColor).toBe(DEFAULT_INNER_ATTENTION_RING_COLOR);
-    });
-
-    it('should default the square attention tags to #fail, #failure when the key is missing (older data.json)', () => {
-      const settings = SettingsSanitizer.sanitize({});
-
-      expect(settings.squareAttentionTags).toEqual(['#fail', '#failure']);
-    });
-
-    it('should fall back to the default square attention tags for a non-array value', () => {
-      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: 'fail' });
-
-      expect(settings.squareAttentionTags).toEqual(DEFAULT_SQUARE_ATTENTION_TAGS);
-    });
-
-    it('should keep an empty square attention-tag list (user turned the square off)', () => {
-      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: [] });
-
-      expect(settings.squareAttentionTags).toEqual([]);
-    });
-
-    it('should normalize persisted square attention tags like the ring ones', () => {
-      const settings = SettingsSanitizer.sanitize({ squareAttentionTags: [' broken', 3, '#Broken'] });
-
-      expect(settings.squareAttentionTags).toEqual(['#broken']);
-    });
-
-    it('should default the square color to red when the key is missing', () => {
-      const settings = SettingsSanitizer.sanitize({});
-
-      expect(settings.squareAttentionColor).toBe('#e53935');
-    });
-
-    it('should keep a valid square color, lowercased', () => {
-      const settings = SettingsSanitizer.sanitize({ squareAttentionColor: '#FF0000' });
-
-      expect(settings.squareAttentionColor).toBe('#ff0000');
-    });
-
-    it('should fall back to the default square color for an invalid value', () => {
-      const settings = SettingsSanitizer.sanitize({ squareAttentionColor: 'red' });
-
-      expect(settings.squareAttentionColor).toBe(DEFAULT_SQUARE_ATTENTION_COLOR);
+    it('should never carry the legacy attention keys into the settings (not re-saved)', () => {
+      // GIVEN pre-list data.json with every legacy marker key
+      const legacyKeys = [
+        'attentionTags', 'innerAttentionTags', 'squareAttentionTags',
+        'attentionRingColor', 'innerAttentionRingColor', 'squareAttentionColor',
+      ];
+      const stored = Object.fromEntries(legacyKeys.map(key => [key, key.endsWith('Color') ? '#123456' : ['#x']]));
+      // WHEN sanitizing
+      const settings = SettingsSanitizer.sanitize(stored);
+      // THEN none of them is in the settings object that saveData() writes
+      expect(legacyKeys.filter(key => key in settings)).toEqual([]);
     });
 
     it('should apply the default heatmap config when missing (pre-heatmap data.json)', () => {

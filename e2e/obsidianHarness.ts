@@ -52,6 +52,18 @@ export interface SeedFile {
   readonly mtimeMs?: number;
 }
 
+/**
+ * One heatmap attention marker as stored in data.json (`attentionMarkers`).
+ * Sync pointer: src/viewModel/AttentionMarkerSetting.ts (types-only duplicate —
+ * e2e never imports plugin source).
+ */
+export interface AttentionMarkerSeed {
+  readonly shape: 'circle' | 'square';
+  readonly tags: readonly string[];
+  readonly color: string;
+  readonly order: number;
+}
+
 export interface LaunchOptions {
   /** Written to the plugin's data.json before enable. Floor enforced by the plugin is 5. */
   readonly idleTimeoutSeconds: number;
@@ -67,6 +79,12 @@ export interface LaunchOptions {
    * key is omitted, so the plugin's default (on) applies.
    */
   readonly heatmapFollowsFolderNotes?: boolean;
+  /**
+   * Written to the plugin's data.json before enable when present (the
+   * `attentionMarkers` settings list, same JSON shape). Absent → the key is
+   * omitted, so the plugin's default markers apply.
+   */
+  readonly attentionMarkers?: readonly AttentionMarkerSeed[];
   /** Optional dev overrides file (bypasses hard-limited config for e2e). */
   readonly devConfigOverrides?: DevConfigOverrides;
   /**
@@ -147,6 +165,7 @@ export class ObsidianHarness {
         idleTimeoutSeconds: opts.idleTimeoutSeconds,
         minFocusSecondsToRecord: opts.minFocusSecondsToRecord,
         heatmapFollowsFolderNotes: opts.heatmapFollowsFolderNotes,
+        attentionMarkers: opts.attentionMarkers,
       }),
     );
 

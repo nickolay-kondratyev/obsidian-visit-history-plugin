@@ -1,5 +1,5 @@
 import { DevConfigOverrides } from './DevConfigOverridesReader';
-import type { AttentionMarkerColors } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarkerSetting } from '../../viewModel/AttentionMarkerSetting';
 
 /**
  * Single seam for EFFECTIVE runtime config values. The rest of the plugin
@@ -33,19 +33,10 @@ export interface ConfigProvider {
   isHeatmapStatusBarButtonShown(): boolean;
 
   /**
-   * Note tags that put the OUTER attention ring on a heatmap file tile (canonical,
-   * `#`-prefixed). Read per heatmap refresh; a settings change refreshes open heatmaps.
+   * The configured heatmap attention markers (sanitized; settings list order).
+   * Read per heatmap refresh; a settings change refreshes open heatmaps.
    */
-  getAttentionTags(): readonly string[];
-
-  /** Like getAttentionTags, for the INNER attention ring. */
-  getInnerAttentionTags(): readonly string[];
-
-  /** Like getAttentionTags, for the SQUARE attention mark (behind the rings). */
-  getSquareAttentionTags(): readonly string[];
-
-  /** Outer + inner ring and square colors (`#rrggbb`). Read per heatmap refresh. */
-  getAttentionMarkerColors(): AttentionMarkerColors;
+  getAttentionMarkers(): readonly AttentionMarkerSetting[];
 }
 
 /**
@@ -58,12 +49,7 @@ export interface ConfigSettingsHost {
     readonly minFocusSecondsToRecord: number;
     readonly heatmapFollowsFolderNotes: boolean;
     readonly showHeatmapStatusBarButton: boolean;
-    readonly attentionTags: readonly string[];
-    readonly innerAttentionTags: readonly string[];
-    readonly attentionRingColor: string;
-    readonly innerAttentionRingColor: string;
-    readonly squareAttentionTags: readonly string[];
-    readonly squareAttentionColor: string;
+    readonly attentionMarkers: readonly AttentionMarkerSetting[];
   };
 }
 
@@ -106,20 +92,7 @@ export class ConfigProviderDefault implements ConfigProvider {
     return this.host.settings.showHeatmapStatusBarButton;
   }
 
-  getAttentionTags(): readonly string[] {
-    return this.host.settings.attentionTags;
-  }
-
-  getInnerAttentionTags(): readonly string[] {
-    return this.host.settings.innerAttentionTags;
-  }
-
-  getSquareAttentionTags(): readonly string[] {
-    return this.host.settings.squareAttentionTags;
-  }
-
-  getAttentionMarkerColors(): AttentionMarkerColors {
-    const { attentionRingColor, innerAttentionRingColor, squareAttentionColor } = this.host.settings;
-    return { outer: attentionRingColor, inner: innerAttentionRingColor, square: squareAttentionColor };
+  getAttentionMarkers(): readonly AttentionMarkerSetting[] {
+    return this.host.settings.attentionMarkers;
   }
 }

@@ -1,16 +1,6 @@
 import { HeatmapConfig, HeatmapConfigSanitizer } from './viewModel/heatmapConfig';
-import {
-  AttentionTagRule,
-  DEFAULT_ATTENTION_TAGS,
-  DEFAULT_INNER_ATTENTION_TAGS,
-  DEFAULT_SQUARE_ATTENTION_TAGS,
-} from './viewModel/AttentionTagRule';
-import {
-  AttentionMarkerColor,
-  DEFAULT_INNER_ATTENTION_RING_COLOR,
-  DEFAULT_OUTER_ATTENTION_RING_COLOR,
-  DEFAULT_SQUARE_ATTENTION_COLOR,
-} from './viewModel/AttentionMarkerColor';
+import type { AttentionMarkerSetting } from './viewModel/AttentionMarkerSetting';
+import { AttentionMarkerSettingsSanitizer, type StoredAttentionMarkerKeys } from './viewModel/AttentionMarkerSettingsSanitizer';
 
 /**
  * Seconds without any user interaction before the focused document's V3
@@ -72,8 +62,7 @@ export const DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON = true;
 
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,
-// heatmap follows folder notes, heatmap status bar button, attention marker
-// tags + colors) and
+// heatmap follows folder notes, heatmap status bar button, attention markers) and
 // the heatmap view's config panel (heatmap — persisted through
 // HeatmapConfigStore).
 export interface VisitHistoryPluginSettings {
@@ -82,21 +71,12 @@ export interface VisitHistoryPluginSettings {
   heatmapFollowsFolderNotes: boolean;
   showHeatmapStatusBarButton: boolean;
   /**
-   * Heatmap file tiles whose note carries any of these tags get the OUTER
-   * attention ring (AttentionTagRule). Canonical: `#`-prefixed, ci-deduped.
-   * Key predates the inner ring — kept for stored data.json compat.
+   * Heatmap attention markers (shape + tags + color + order), in the user's
+   * list order; AttentionMarkerRule stacks the matched ones by `order`.
+   * Replaces the pre-list keys attentionTags/innerAttentionTags/squareAttentionTags
+   * + their colors (read once by the sanitizer, never re-saved).
    */
-  attentionTags: string[];
-  /** Same as `attentionTags`, for the INNER ring (drawn inside the outer ring's hole). */
-  innerAttentionTags: string[];
-  /** Outer attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
-  attentionRingColor: string;
-  /** Inner attention ring stroke color, `#rrggbb` (AttentionMarkerColor). */
-  innerAttentionRingColor: string;
-  /** Same as `attentionTags`, for the SQUARE mark (filled, drawn behind the rings). */
-  squareAttentionTags: string[];
-  /** Square attention mark fill color, `#rrggbb` (AttentionMarkerColor). */
-  squareAttentionColor: string;
+  attentionMarkers: AttentionMarkerSetting[];
   heatmap: HeatmapConfig;
 }
 
@@ -109,7 +89,8 @@ export interface VisitHistoryPluginSettings {
  */
 export class SettingsSanitizer {
   static sanitize(loadedData: unknown): VisitHistoryPluginSettings {
-    const raw = (loadedData ?? {}) as Partial<Record<keyof VisitHistoryPluginSettings, unknown>>;
+    // StoredAttentionMarkerKeys: also the legacy marker keys (no longer settings fields).
+    const raw = (loadedData ?? {}) as Partial<Record<keyof VisitHistoryPluginSettings, unknown>> & StoredAttentionMarkerKeys;
     return {
       idleTimeoutSeconds: SettingsSanitizer.sanitizeIdleTimeoutSeconds(raw.idleTimeoutSeconds),
       minFocusSecondsToRecord: SettingsSanitizer.sanitizeMinFocusSecondsToRecord(raw.minFocusSecondsToRecord),
@@ -119,12 +100,7 @@ export class SettingsSanitizer {
       showHeatmapStatusBarButton: typeof raw.showHeatmapStatusBarButton === 'boolean'
         ? raw.showHeatmapStatusBarButton
         : DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON,
-      attentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.attentionTags, DEFAULT_ATTENTION_TAGS),
-      innerAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.innerAttentionTags, DEFAULT_INNER_ATTENTION_TAGS),
-      attentionRingColor: AttentionMarkerColor.orDefault(raw.attentionRingColor, DEFAULT_OUTER_ATTENTION_RING_COLOR),
-      innerAttentionRingColor: AttentionMarkerColor.orDefault(raw.innerAttentionRingColor, DEFAULT_INNER_ATTENTION_RING_COLOR),
-      squareAttentionTags: SettingsSanitizer.sanitizeAttentionTags(raw.squareAttentionTags, DEFAULT_SQUARE_ATTENTION_TAGS),
-      squareAttentionColor: AttentionMarkerColor.orDefault(raw.squareAttentionColor, DEFAULT_SQUARE_ATTENTION_COLOR),
+      attentionMarkers: AttentionMarkerSettingsSanitizer.sanitize(raw),
       heatmap: HeatmapConfigSanitizer.sanitize(raw.heatmap),
     };
   }
@@ -133,18 +109,6 @@ export class SettingsSanitizer {
     return typeof value === 'number' && IdleTimeoutSeconds.isValid(value)
       ? value
       : DEFAULT_IDLE_TIMEOUT_SECONDS;
-  }
-
-  /**
-   * A non-array falls back to the defaults; non-string entries are dropped; an
-   * empty list is kept (marker off). Entries are split like the settings text
-   * field (a hand-edited "decision action" is two tags — a tag never holds a
-   * space), so a stored list always round-trips through that field unchanged.
-   */
-  private static sanitizeAttentionTags(value: unknown, defaults: readonly string[]): string[] {
-    if (!Array.isArray(value)) return [...defaults];
-    const entries = value.filter((tag): tag is string => typeof tag === 'string');
-    return AttentionTagRule.parse(AttentionTagRule.format(entries));
   }
 
   private static sanitizeMinFocusSecondsToRecord(value: unknown): number {

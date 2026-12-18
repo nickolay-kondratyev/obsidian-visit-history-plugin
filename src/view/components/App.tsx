@@ -59,7 +59,7 @@ interface AppProps {
    * whenever it changes). The host calls it when a folder note is opened.
    */
   registerFollowFolder?: (followFolder: (folderPath: string) => void) => void;
-  /** Which file tiles get which attention rings + ring colors (from Settings → Visit History; a change re-renders). */
+  /** Which file tiles get which attention marks (from Settings → Visit History; a change re-renders). */
   attentionMarkerRule: AttentionMarkerRule;
 }
 

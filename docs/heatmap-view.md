@@ -367,52 +367,55 @@ Pure rules in `viewModel/label/` (DOM-free; unit-tested with a fake measurer):
 
 ## Attention marker
 
-Up to two concentric donuts (ring, no fill, each over a darker halo ring —
-readable on any fill, light + dark) centered on a file tile: the OUTER ring
-when its note carries an outer-list tag, the INNER ring (inside the outer
-ring's hole) when it carries an inner-list tag, and a filled SQUARE behind
-the rings when it carries a square-list tag — independently.
+Configurable marks centered on a file tile whose note carries a marker's tag:
+rings (circle markers) and squares, NESTED when a note matches several
+markers. Each mark sits over a darker halo — readable on any fill, light + dark.
 
 - Settings (Settings → Visit History → "Heatmap attention markers"; NOT in the
-  in-view config panel): `attentionTags` = outer list (default
-  `#decision, #action`; key predates the inner ring, kept for data compat),
-  `innerAttentionTags` = inner list (default `#wait`), `squareAttentionTags` =
-  square list (default `#fail, #failure`), each one
-  comma/space-separated text field; `attentionRingColor` (default orange
-  `#e9973f`) and `innerAttentionRingColor` (default magenta `#e040fb`, apart
-  from orange and the tile palettes), `squareAttentionColor` (default red
-  `#e53935`), color pickers stored as `#rrggbb`
-  (`AttentionMarkerColor`; invalid → default at load).
+  in-view config panel): `attentionMarkers` = list of
+  `{shape: 'circle'|'square', tags, color: #rrggbb, order: integer}`
+  (`AttentionMarkerSetting`). One row per marker (shape dropdown, tags text,
+  color picker, order, remove) + "Add marker" (`AttentionMarkersSettingSection`;
+  same rows on the declarative and the imperative path; rows never re-sort).
+  Defaults (`AttentionMarkerDefaults`): square `#fail, #failure` red order 1 ⊃
+  ring `#decision, #action` orange order 2 ⊃ ring `#wait` magenta order 3.
+  `AttentionMarkerSettingsSanitizer` validates at load (bad entry dropped, bad
+  color → shape default, non-integer order → list position); when
+  `attentionMarkers` is absent it builds these 3 from the legacy keys
+  `squareAttentionTags/Color`, `attentionTags`/`attentionRingColor`,
+  `innerAttentionTags`/`innerAttentionRingColor` (never re-saved; cleanup after
+  2027-June).
 - Rules: `AttentionTagRule` owns the list format (trim, `#` added, empties
   dropped, case-insensitive dedupe) and the match (exact tag,
-  case-insensitive; `#decision` does not match `#decision/done`); one instance
-  per list. `AttentionMarkerRule` combines all three + the colors (`marksFor`).
-  md only — matches `VaultNode.tags`.
-- Placement: `TileLabelLayout` (`TileLabels.marker`), on-screen px in a
-  `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. Outer
-  diameter (incl. halo) = 38% of the tile's shorter ON-SCREEN side, clamped to
-  20–64 px; ring stroke = 12% of it (halo twice that), so zooming in grows it up
-  to the cap. Hidden when the shorter side is below 26 px (min + padding).
-  With both rings, the inner ring = half the outer diameter (same stroke
-  ratios; fits the outer hole), hidden below a 12 px diameter (shorter side
-  below ~64 px — the outer ring still marks the tile). An inner-only match
-  draws the inner ring at the OUTER size, so it shows wherever an outer ring
-  would. The square's outer extent (incl. a thin dark halo outline) = the outer
-  diameter, same center and hide rule, slightly rounded corners; drawn FIRST
-  (DOM order), so the rings paint over it. Ring placement never depends on the
-  square. Mark colors are inline per-node strokes/fills; the halo color is in
-  `styles.css`.
-  Labels keep their full width; they are drawn after the marks, so text paints
-  over them where they overlap. Not on the tooltip / touch details card.
+  case-insensitive; `#decision` does not match `#decision/done`).
+  `AttentionMarkerRule` sorts the markers once — `order` ascending, then the
+  tags text (case-insensitive), then list position — and returns the matched
+  marks outermost first (`marksFor`); one cached array per match set (stable
+  identity for memoization). md only — matches `VaultNode.tags` (Obsidian's
+  `getAllTags`: on 1.12.7 a comma-string `tags: a, b` or the singular `tag:`
+  key yields NO tags, so no mark — pinned by e2e; we follow Obsidian).
+- Placement: `AttentionMarkerLayout` (via `TileLabelLayout`), on-screen px in
+  a `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. The
+  outermost mark's extent (incl. halo) = 38% of the tile's shorter ON-SCREEN
+  side, clamped 20–64 px; hidden below a 26 px shorter side. Each next mark
+  fits the previous one's hole: a ring in a ring = half its size; a circle in
+  a square hole takes the hole's width; a square in a ring is inscribed
+  (÷ √2). A nested mark below 12 px is not drawn, nor anything inside it (at
+  the 64 px cap a square ⊃ ring ⊃ square ⊃ ring stack still draws all four).
+  Circles are always rings; a square with a drawn mark inside is a FRAME, the
+  innermost square is FILLED. Mark colors are inline per-node strokes/fills;
+  the halo color is in `styles.css`. Labels keep their full width and paint
+  over the marks. Not on the tooltip / touch details card.
+- DOM hooks: `data-attention-marker` on the group; per mark
+  `data-attention-shape` + `data-attention-depth` (0 = outermost);
+  `data-attention-square-hole` on a frame.
 - Collapsed (grouped) folder tiles: `AttentionMarkerRule.marksForAny` = the
   UNION over the tile's laid-out files (after prune/filter/hiding — `leaves()`
-  of the laid-out node; memoized per node), placed by
-  `collapsedFolderLabels` with the same sizing/hide rules and drawn by the
-  same `AttentionMarker`; name + count paint over it.
+  of the laid-out node; memoized per node), placed with the same rules and
+  drawn by the same `AttentionMarker`; name + count paint over it.
 - Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
-  `VaultTreemapView.refresh` builds the rule from `ConfigProvider`
-  (`getAttentionTags`, `getInnerAttentionTags`, `getSquareAttentionTags`,
-  `getAttentionMarkerColors`).
+  `VaultTreemapView.refresh` builds the rule from
+  `ConfigProvider.getAttentionMarkers()`.
 
 ## Heatmap coloring
 

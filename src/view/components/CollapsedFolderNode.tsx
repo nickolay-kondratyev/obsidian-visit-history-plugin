@@ -92,7 +92,7 @@ export function CollapsedFolderNode({
         className="collapsed-folder-node__bg"
       />
       {/* Marker before labels: name + count paint over the marks where they overlap. */}
-      {labels?.marker && <AttentionMarker spots={labels.marker} colors={attentionMarkerRule.colors} zoomScale={zoomScale} />}
+      {labels?.marker && <AttentionMarker spots={labels.marker} zoomScale={zoomScale} />}
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="collapsed-folder-node__count" />
       )}

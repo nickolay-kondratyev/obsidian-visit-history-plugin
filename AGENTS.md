@@ -55,11 +55,9 @@ src/
                            # minFocusSecondsToRecord (default 2, min 0; 0 disables)
                            # + heatmapFollowsFolderNotes (default on)
                            # + showHeatmapStatusBarButton (default on, live)
-                           # + attentionTags / innerAttentionTags (outer / inner ring
-                           # tags; default #decision, #action / #wait) + ring colors
-                           # attentionRingColor / innerAttentionRingColor (#rrggbb)
-                           # + squareAttentionTags / squareAttentionColor (square
-                           # behind the rings; default #fail, #failure / red)
+                           # + attentionMarkers (list of {shape circle|square, tags,
+                           # color, order}; AttentionMarkerSettingsSanitizer, incl.
+                           # legacy-key migration)
                            # + heatmap (HeatmapConfig — sticky heatmap view config);
                            # SettingsSanitizer validates loadData() at the boundary
   Constants.ts             # Tracked view types, file extensions, top-level dir names
@@ -173,7 +171,8 @@ src/
 
   settingsTab/              # VisitHistorySettingTab (Settings → Visit History):
                             # idle timeout, min focus time, heatmap follows folder
-                            # notes, status bar button, attention marker tags + colors (persisted, apply live) +
+                            # notes, status bar button, attention marker rows
+                            # (AttentionMarkersSettingSection; persisted, apply live) +
                             # "File modifying actions" (doc id backfill) behind a
                             # ConfirmModal
 
@@ -219,6 +218,7 @@ src/
     label/                  # Tile label fitting (pure): LabelLineFitter (measured-width
                             # wrap + "…"), TagLineFitter (one-line tags + "…"),
                             # TileLabelLayout (zoom-aware show/place),
+                            # AttentionMarkerLayout (nested mark sizes),
                             # CharWidthMeasurer (+ per-char cache); DOM font read in
                             # view/label/CanvasLabelFontProbe
     TileTapRules.ts         # Pure tap rules: touch select/open/dismiss, folder drill-in,
@@ -227,8 +227,9 @@ src/
     tileSize.ts             # Pure tile sizing (TileSizing: mode + curve + type scales;
                             # tileValue, hideUnvisitedFiles for visit-time mode)
     ClusteredTimestampsRule.ts # When the header warns of clustered (sync-stamped) times
-    AttentionTagRule.ts     # Pure: attention-tag list format + match (one per mark list)
-    AttentionMarkerRule.ts  # Pure: which marks (outer/inner ring, square) a tile gets + colors
+    AttentionTagRule.ts     # Pure: attention-tag list format + match (one per marker)
+    AttentionMarkerRule.ts  # Pure: a tile's matched marks, sorted outermost first
+    AttentionMarkerSetting.ts # Marker setting model + defaults (+ Sanitizer: data.json boundary)
     AttentionMarkerColor.ts # Marker color format (#rrggbb) + defaults
     heatmapConfig.ts        # HeatmapConfig model (BoundedValue = value + editable slider
                             # min/max; FilterTerm path|content include-terms)
@@ -265,7 +266,7 @@ src/
 - **Back returns to the heatmap**: `VaultTreemapView.navigation = true`; a plain click / touch Open opens the note IN the heatmap's tab via `openLinkText(…, Keymap.isModEvent(click))`, so Obsidian's history holds the heatmap view state and Back restores the drill; Mod-/middle-click = new tab, heatmap stays. React passes the native click (`FileOpenTrigger`) through `IFileOpener`. Details: `docs/heatmap-view.md` "Opening a file".
 - **VaultTreemapView** is the **only file** in `view/` that imports from `obsidian`. All React components are Obsidian-agnostic and receive data/callbacks as props.
 - **Heatmap follows folder notes** (setting `heatmapFollowsFolderNotes`, default on, live via `ConfigProvider`): opening a folder note (`FolderNoteRule`: inside `X/X.md` or sibling `X.md` beside `X/`; inside wins) drills every open heatmap into that folder; host → App via `registerFollowFolder`. Details: `docs/heatmap-view.md`.
-- **Attention marker**: file tiles get an OUTER donut when their note carries a tag from `attentionTags` and an INNER donut (in the outer hole; alone it takes the outer size) for `innerAttentionTags` (default `#wait`), and a filled SQUARE BEHIND the rings for `squareAttentionTags` (default `#fail`, `#failure`); colors `attentionRingColor`/`innerAttentionRingColor`/`squareAttentionColor` (default red; Settings tab only, not the in-view panel). `AttentionMarkerRule` (three `AttentionTagRule`s) decides, `TileLabelLayout` places (tile center; outer diameter 38% of the on-screen shorter side, clamped 20–64 px, hidden below 26 px; nested inner = half, hidden below 12 px; square side = outer diameter, drawn first so rings paint over it; labels keep full width and paint over it). Details: `docs/heatmap-view.md`.
+- **Attention markers** (setting `attentionMarkers`, Settings tab only, not the in-view panel): each marker = shape (circle = ring, square), tags, color, integer order. A tile gets one mark per matched marker, NESTED: `order` ascending, ties by tags text (case-insensitive), then list position; lowest = outermost (38% of the on-screen shorter side, clamped 20–64 px, hidden below 26 px), each next mark fits the previous hole (square in ring inscribed; nested < 12 px not drawn). A square holding a mark is a frame, the innermost is filled. `AttentionMarkerRule` decides, `AttentionMarkerLayout` places. Legacy keys (`attentionTags`, `innerAttentionTags`, `squareAttentionTags` + colors) are read only when `attentionMarkers` is absent (cleanup after 2027-June). Details: `docs/heatmap-view.md`.
 - **Vault-level open dedupes-then-reveals**: a command/ribbon `open-vault-heatmap` REVEALS an existing vault-level view that is CURRENTLY at vault root (`revealLeaf`, then `setActiveLeaf` — `revealLeaf` alone only selects the tab; first-found on multiples; a deferred, never-shown leaf counts via its saved view state) instead of duplicating; a drilled-in vault view or any folder-targeted open still opens fresh. `App` reports at-root via `onAtVaultRootChange` → `VaultTreemapView.isAtVaultRoot()`; pure obsidian-free `HeatmapLeafFinder` picks the leaf.
 - **Status-bar button opens the heatmap at the last viewed folder** (leftmost status-bar item via CSS `order`; setting `showHeatmapStatusBarButton`, default on, live — `saveSettings` re-syncs the once-created item): every view's reported drill folder → `LastHeatmapFolderStore` (vault-scoped `app.saveLocalStorage`; undefined = root). Click reveals+activates a heatmap currently at that folder (`HeatmapLeafFinder.firstLeafAtFolder`), else opens a folder-targeted one; the root uses the vault-level dedupe open. Desktop only (the mobile apps have no status bar). Details: `docs/heatmap-view.md`.
 - **Heatmap view is theme-aware end-to-end**: chrome AND treemap canvas colors derive from Obsidian theme vars (`--vt-*` mapping in `styles.css`; folder chrome via `color-mix` depth tiers `d1..d4`; folder headers outrank file names (heavier, never faint text); leaf labels white with dark halo via `paint-order: stroke`; `body.theme-light` swaps type fg tints). No hard-coded dark-only colors in view components — node styling lives in CSS classes, inline styles only for per-node computed fills.

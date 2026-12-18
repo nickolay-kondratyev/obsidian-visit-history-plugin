@@ -1,19 +1,12 @@
-/** Tags whose notes get the heatmap's OUTER attention ring until the user configures others. */
-export const DEFAULT_ATTENTION_TAGS: readonly string[] = ['#decision', '#action'];
-/** Tags whose notes get the heatmap's INNER attention ring until the user configures others. */
-export const DEFAULT_INNER_ATTENTION_TAGS: readonly string[] = ['#wait'];
-/** Tags whose notes get the heatmap's SQUARE attention mark (behind the rings) until the user configures others. */
-export const DEFAULT_SQUARE_ATTENTION_TAGS: readonly string[] = ['#fail', '#failure'];
-
 const TAG_PREFIX = '#';
 /** The settings text field accepts tags separated by commas and/or whitespace (tags never contain either). */
 const TAG_SEPARATORS = /[\s,]+/;
 const FORMAT_SEPARATOR = ', ';
 
 /**
- * Decides whether a heatmap file tile gets ONE attention mark (one instance per
- * mark — outer ring, inner ring, square — see AttentionMarkerRule): its note carries ANY of
- * that mark's configured tags, case-insensitively
+ * Decides whether a heatmap file tile gets ONE attention marker (one instance
+ * per configured marker — see AttentionMarkerRule): its note carries ANY of
+ * that marker's tags, case-insensitively
  * (Obsidian treats `#Decision` and `#decision` as one tag). Exact tag match —
  * `#decision` does not match the nested `#decision/done`.
  *

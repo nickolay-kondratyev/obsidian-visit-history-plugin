@@ -5,7 +5,6 @@ import { buildVaultTree } from '../viewModel/buildVaultTree';
 import { PluginFactory } from "../core/init/PluginFactory";
 import { ObsidianFileOpener } from '../viewModel/FileOpener';
 import { FolderNoteRule } from '../viewModel/FolderNoteRule';
-import { AttentionTagRule } from '../viewModel/AttentionTagRule';
 import { HeatmapViewStateCodec } from '../viewModel/HeatmapViewState';
 import { AttentionMarkerRule } from '../viewModel/AttentionMarkerRule';
 import { HeatmapRefreshScheduler } from './HeatmapRefreshScheduler';
@@ -266,12 +265,6 @@ export class VaultTreemapView extends ItemView {
 
   /** The attention marks from the live settings (rebuilt per refresh — a settings change refreshes open heatmaps). */
   private attentionMarkerRule(): AttentionMarkerRule {
-    const config = this.pluginFactory.configProvider;
-    return new AttentionMarkerRule(
-      new AttentionTagRule(config.getAttentionTags()),
-      new AttentionTagRule(config.getInnerAttentionTags()),
-      new AttentionTagRule(config.getSquareAttentionTags()),
-      config.getAttentionMarkerColors(),
-    );
+    return new AttentionMarkerRule(this.pluginFactory.configProvider.getAttentionMarkers());
   }
 }

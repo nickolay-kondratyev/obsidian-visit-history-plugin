@@ -80,12 +80,12 @@ test.describe('heatmap attention marks on grouped folder tiles', () => {
     return page().locator(`.vault-heatmap-view .collapsed-folder-node[data-folder-name="${folderName}"]`);
   }
 
-  test('should show the outer ring on the grouped tile holding a #decision note (screenshot in .out/)', async () => {
+  test('should show the #decision ring on the grouped tile holding a #decision note (screenshot in .out/)', async () => {
     // Precondition: the folder IS grouped, else the ring could come from a file tile.
     await expect(groupedTile(TAGGED_FOLDER)).toHaveCount(1);
 
-    // THEN the grouped tile carries the outer ring
-    await expect(groupedTile(TAGGED_FOLDER).locator('[data-attention-ring="outer"]')).toHaveCount(1);
+    // THEN the grouped tile carries the (default #decision) ring
+    await expect(groupedTile(TAGGED_FOLDER).locator('[data-attention-shape="circle"]')).toHaveCount(1);
 
     await page().evaluate(() => {
       document.body.classList.remove('theme-light');

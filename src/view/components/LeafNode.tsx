@@ -6,7 +6,7 @@ import { AttentionMarker } from './AttentionMarker';
 import type { TileLabelLayout } from '../../viewModel/label/TileLabelLayout';
 import type { ColorMode, GradientKey, HeatField } from '../constants';
 import type { VaultNode } from '../../core/data/VaultNode';
-import type { AttentionMarkerColors, AttentionMarks } from '../../viewModel/AttentionMarkerRule';
+import type { AttentionMarks } from '../../viewModel/AttentionMarkerRule';
 import type { FileOpenTrigger } from '../../viewModel/FileOpener';
 
 /** `MouseEvent.button` of the middle (wheel) button — opens in a new tab, like a link. */
@@ -17,9 +17,8 @@ interface LeafNodeProps {
   hovered: boolean;
   /** Selected by a touch tap (its details card is open). */
   selected: boolean;
-  /** The note's attention marks (outer/inner donut and/or square behind them, centered on the tile); `undefined` = none. */
+  /** The note's attention marks (outermost first, nested at the tile center); `undefined` = none. */
   attentionMarks: AttentionMarks | undefined;
-  attentionMarkerColors: AttentionMarkerColors;
   colorMode: ColorMode;
   gradKey: GradientKey;
   field: HeatField;
@@ -54,7 +53,6 @@ export function LeafNode({
   hovered,
   selected,
   attentionMarks,
-  attentionMarkerColors,
   colorMode,
   gradKey,
   field,
@@ -117,7 +115,7 @@ export function LeafNode({
         className={leafBgClassName(hovered, selected)}
       />
       {/* Marker before labels: text paints over the marks where they overlap on small tiles. */}
-      {labels?.marker && <AttentionMarker spots={labels.marker} colors={attentionMarkerColors} zoomScale={zoomScale} />}
+      {labels?.marker && <AttentionMarker spots={labels.marker} zoomScale={zoomScale} />}
       {labels && (
         <TileLabelText labels={labels} zoomScale={zoomScale} cornerClassName="leaf-node__field-ago" />
       )}

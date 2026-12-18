@@ -34,9 +34,10 @@ screenshots to the git-ignored `.out/` for human review), the config panel's age
 keeping an edited minute bound across a switch to days and back
 (`heatmapConfigAgeUnit.e2e.ts`; writes wide + narrow panel screenshots to `.out/`), "Hide empty
 files" hiding a frontmatter-only note and showing it again once it gets body text
-(`heatmapHideEmptyFiles.e2e.ts`; writes a panel screenshot to `.out/`), the orange attention
-marker on a `#decision` tile but not an untagged one, moving live on a Settings edit
-(`heatmapAttentionMarker.e2e.ts`; dark + light screenshots to `.out/`), folder-name readability
+(`heatmapHideEmptyFiles.e2e.ts`; writes a panel screenshot to `.out/`), attention
+markers — default nesting, every frontmatter tag form, add/remove/re-order/re-color live from
+Settings (`heatmapAttentionMarker.e2e.ts`; dark + light + settings screenshots to `.out/`) and a
+custom 4-deep stack + order tie (`heatmapAttentionMarkerStacking.e2e.ts`), folder-name readability
 on nested + collapsed folders (`heatmapFolderLabelsScreenshot.e2e.ts` — journey assert only;
 dark + light screenshots to `.out/`), and the heatmap's
 clustered-timestamps banner — shown on a vault whose notes share one modified time, absent

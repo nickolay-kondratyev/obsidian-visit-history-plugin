@@ -39,6 +39,11 @@ export function debounce<T extends unknown[]>(cb: (...args: T) => unknown): (...
   return (...args: T) => { cb(...args); };
 }
 
+/** Tests run against the current API: every version requirement is met. */
+export function requireApiVersion(_version: string): boolean {
+  return true;
+}
+
 /**
  * Mirrors Obsidian's getAllTags: frontmatter `tags` (string or list, `#` added)
  * then inline tags, duplicates kept (callers dedupe).

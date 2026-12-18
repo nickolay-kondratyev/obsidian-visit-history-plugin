@@ -1,95 +1,127 @@
 import { describe, expect, it } from 'vitest';
 import { AttentionMarkerRule } from './AttentionMarkerRule';
-import { AttentionTagRule } from './AttentionTagRule';
+import type { AttentionMarkerSetting, AttentionMarkerShape } from './AttentionMarkerSetting';
+
+function marker(shape: AttentionMarkerShape, tags: string[], order: number, color = '#000000'): AttentionMarkerSetting {
+  return { shape, tags, color, order };
+}
 
 describe('AttentionMarkerRule', () => {
-  // GIVEN outer tags #decision/#action, inner tag #wait and square tags #fail/#failure
-  const rule = new AttentionMarkerRule(
-    new AttentionTagRule(['#decision', '#action']),
-    new AttentionTagRule(['#wait']),
-    new AttentionTagRule(['#fail', '#failure']),
-    { outer: '#e9973f', inner: '#e040fb', square: '#e53935' },
-  );
+  // GIVEN the default markers: #fail square (1), #decision ring (2), #wait ring (3) — listed out of order
+  const rule = new AttentionMarkerRule([
+    marker('circle', ['#wait'], 3, '#e040fb'),
+    marker('square', ['#fail', '#failure'], 1, '#e53935'),
+    marker('circle', ['#decision', '#action'], 2, '#e9973f'),
+  ]);
 
   describe('marksFor', () => {
-    it('should give only the outer ring for an outer-list tag', () => {
-      expect(rule.marksFor(['#decision'])).toEqual({ outer: true, inner: false, square: false });
+    it('should give the one matched mark with its shape and color', () => {
+      expect(rule.marksFor(['#decision'])).toEqual([{ shape: 'circle', color: '#e9973f' }]);
     });
 
-    it('should give only the inner ring for an inner-list tag', () => {
-      expect(rule.marksFor(['#wait'])).toEqual({ outer: false, inner: true, square: false });
+    it('should stack the matched marks by order, lowest (outermost) first', () => {
+      const marks = rule.marksFor(['#wait', '#failure', '#action']);
+
+      expect(marks?.map(m => m.color)).toEqual(['#e53935', '#e9973f', '#e040fb']);
     });
 
-    it('should give both rings when the note matches both lists', () => {
-      expect(rule.marksFor(['#action', '#wait'])).toEqual({ outer: true, inner: true, square: false });
+    it('should leave out markers the note does not match', () => {
+      expect(rule.marksFor(['#wait', '#fail'])?.map(m => m.color)).toEqual(['#e53935', '#e040fb']);
     });
 
-    it('should give no rings for a note without matching tags', () => {
+    it('should give no marks for a note without matching tags', () => {
       expect(rule.marksFor(['#other'])).toBeUndefined();
     });
 
-    it('should give no rings for a note without tags', () => {
+    it('should give no marks for a note without tags', () => {
       expect(rule.marksFor(undefined)).toBeUndefined();
     });
 
-    it('should match the inner list case-insensitively (shared AttentionTagRule)', () => {
-      expect(rule.marksFor(['#WAIT'])).toEqual({ outer: false, inner: true, square: false });
+    it('should match case-insensitively (shared AttentionTagRule)', () => {
+      expect(rule.marksFor(['#WAIT'])).toEqual([{ shape: 'circle', color: '#e040fb' }]);
     });
 
-    it('should give only the square for a square-list tag', () => {
-      expect(rule.marksFor(['#failure'])).toEqual({ outer: false, inner: false, square: true });
+    it('should return the same value for the same match set (LeafNode memo)', () => {
+      expect(rule.marksFor(['#decision', '#wait'])).toBe(rule.marksFor(['#action', '#Wait']));
     });
 
-    it('should give the square together with both rings when the note matches all lists', () => {
-      expect(rule.marksFor(['#decision', '#wait', '#Fail'])).toEqual({ outer: true, inner: true, square: true });
+    it('should give no marks when no markers are configured', () => {
+      expect(new AttentionMarkerRule([]).marksFor(['#decision'])).toBeUndefined();
     });
 
-    it('should give the square with the outer ring for a #decision #fail note', () => {
-      expect(rule.marksFor(['#decision', '#fail'])).toEqual({ outer: true, inner: false, square: true });
+    it('should never match a marker without tags', () => {
+      expect(new AttentionMarkerRule([marker('circle', [], 1)]).marksFor(['#decision'])).toBeUndefined();
+    });
+  });
+
+  describe('stacking ties', () => {
+    it('should put the alphabetically first tags text outermost on an order tie', () => {
+      const tied = new AttentionMarkerRule([
+        marker('circle', ['#zeta'], 1, '#000002'),
+        marker('circle', ['#alpha'], 1, '#000001'),
+      ]);
+
+      expect(tied.marksFor(['#zeta', '#alpha'])?.map(m => m.color)).toEqual(['#000001', '#000002']);
     });
 
-    it('should not treat a nested tag as the square tag', () => {
-      expect(rule.marksFor(['#fail/flaky'])).toBeUndefined();
+    it('should compare the tags text case-insensitively on an order tie', () => {
+      const tied = new AttentionMarkerRule([
+        marker('circle', ['#beta'], 1, '#000002'),
+        marker('circle', ['#Alpha'], 1, '#000001'),
+      ]);
+
+      expect(tied.marksFor(['#beta', '#alpha'])?.map(m => m.color)).toEqual(['#000001', '#000002']);
     });
 
-    it('should return the same value for equal results (keeps view memoization stable)', () => {
-      expect(rule.marksFor(['#wait'])).toBe(rule.marksFor(['#wait', '#other']));
+    it('should keep the list position on an order AND tags tie', () => {
+      const tied = new AttentionMarkerRule([
+        marker('square', ['#x'], 1, '#000001'),
+        marker('circle', ['#X'], 1, '#000002'),
+      ]);
+
+      expect(tied.marksFor(['#x'])?.map(m => m.color)).toEqual(['#000001', '#000002']);
     });
 
-    it('should return the same value for equal square results', () => {
-      expect(rule.marksFor(['#fail', '#decision'])).toBe(rule.marksFor(['#decision', '#failure']));
+    it('should let order win over the tags text', () => {
+      const ordered = new AttentionMarkerRule([
+        marker('circle', ['#alpha'], 2, '#000002'),
+        marker('circle', ['#zeta'], 1, '#000001'),
+      ]);
+
+      expect(ordered.marksFor(['#zeta', '#alpha'])?.map(m => m.color)).toEqual(['#000001', '#000002']);
+    });
+
+    it('should stack a negative order outside a positive one', () => {
+      const ordered = new AttentionMarkerRule([
+        marker('circle', ['#a'], 1, '#000002'),
+        marker('circle', ['#b'], -1, '#000001'),
+      ]);
+
+      expect(ordered.marksFor(['#a', '#b'])?.map(m => m.color)).toEqual(['#000001', '#000002']);
     });
   });
 
   describe('marksForAny', () => {
+    it('should give the union of the marks across notes, stacked', () => {
+      const marks = rule.marksForAny([['#wait'], ['#plain'], ['#fail']]);
+
+      expect(marks?.map(m => m.color)).toEqual(['#e53935', '#e040fb']);
+    });
+
+    it('should show a mark once when several notes match it', () => {
+      expect(rule.marksForAny([['#decision'], ['#action']])).toEqual([{ shape: 'circle', color: '#e9973f' }]);
+    });
+
+    it('should give no marks when no note matches', () => {
+      expect(rule.marksForAny([['#plain'], undefined])).toBeUndefined();
+    });
+
     it('should give no marks for no notes', () => {
       expect(rule.marksForAny([])).toBeUndefined();
     });
 
-    it('should give no marks when no note matches', () => {
-      expect(rule.marksForAny([['#other'], undefined, []])).toBeUndefined();
-    });
-
-    it('should give a single matching note\'s marks', () => {
-      expect(rule.marksForAny([undefined, ['#decision'], ['#other']])).toEqual({ outer: true, inner: false, square: false });
-    });
-
-    it('should union the marks across notes', () => {
-      expect(rule.marksForAny([['#wait'], ['#fail'], ['#action']])).toEqual({ outer: true, inner: true, square: true });
-    });
-
-    it('should union outer and square from different notes without adding inner', () => {
-      expect(rule.marksForAny([['#decision'], ['#failure']])).toEqual({ outer: true, inner: false, square: true });
-    });
-
-    it('should return the same shared value as marksFor for the same marks (keeps view memoization stable)', () => {
+    it('should return the same value as marksFor for the same match set', () => {
       expect(rule.marksForAny([['#wait'], ['#decision']])).toBe(rule.marksFor(['#decision', '#wait']));
-    });
-  });
-
-  describe('colors', () => {
-    it('should expose the configured mark colors', () => {
-      expect(rule.colors).toEqual({ outer: '#e9973f', inner: '#e040fb', square: '#e53935' });
     });
   });
 });

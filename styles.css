@@ -962,17 +962,19 @@ body.theme-light .vault-heatmap-view {
   stroke-linejoin: round;
 }
 
-/* Attention marker (AttentionMarker.tsx): a filled square behind an outer
-   and/or inner donut — rings only, no fill — each over a wider dark halo ring;
-   the square has a dark halo outline. So it reads on any tile fill (incl.
+/* Attention marker (AttentionMarker.tsx): nested rings and squares — a ring or
+   square frame is a colored stroke over a wider dark halo stroke; a filled
+   square has a dark halo outline. So it reads on any tile fill (incl.
    orange/red heat colors) in light + dark themes. Stroke widths scale with the
-   marker (TileLabelLayout) and mark colors are settings, so AttentionMarker sets
-   both per node, not here. */
+   marks (AttentionMarkerLayout) and mark colors are settings, so AttentionMarker
+   sets both per node, not here. */
 .vault-heatmap-view .leaf-node__attention-marker {
   pointer-events: none;
 }
 
-.vault-heatmap-view .leaf-node__attention-marker circle {
+/* Rings and square frames are strokes around a hole: never filled. */
+.vault-heatmap-view .leaf-node__attention-marker-halo,
+.vault-heatmap-view .leaf-node__attention-marker-ring {
   fill: none;
 }
 
@@ -1211,4 +1213,30 @@ body.theme-light .vault-heatmap-view {
   font-size: var(--font-ui-small);
   min-height: 1.4em;
   margin: 0;
+}
+
+/* Settings → Visit History → attention marker rows (AttentionMarkersSettingSection):
+   all controls, no name column; wraps on narrow (mobile) widths. */
+.vh-attention-marker-row .setting-item-info {
+  display: none;
+}
+
+.vh-attention-marker-row .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+}
+
+.vh-attention-marker-row .vh-attention-marker-row__tags {
+  flex: 1 1 12em;
+  min-width: 8em;
+}
+
+.vh-attention-marker-row .vh-attention-marker-row__order-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.vh-attention-marker-row .vh-attention-marker-row__order {
+  width: 4.5em;
 }

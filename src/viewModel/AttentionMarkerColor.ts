@@ -1,15 +1,14 @@
+/** Default `#decision` ring color: Obsidian's dark-theme `--color-orange`. */
+export const DEFAULT_DECISION_MARKER_COLOR = '#e9973f';
 /**
- * Default outer attention-ring color: Obsidian's dark-theme `--color-orange`
- * (the ring's look before its color became a setting).
+ * Default `#wait` ring color: magenta — clearly apart from the orange
+ * `#decision` ring AND from the tile palettes (blue/teal/green/orange/red).
  */
-export const DEFAULT_OUTER_ATTENTION_RING_COLOR = '#e9973f';
-/**
- * Default inner attention-ring color: magenta — clearly apart from the orange
- * outer ring AND from the tile palettes (blue/teal/green/orange/red).
- */
-export const DEFAULT_INNER_ATTENTION_RING_COLOR = '#e040fb';
-/** Default square attention-mark fill: red ("fail"), drawn behind the rings. */
-export const DEFAULT_SQUARE_ATTENTION_COLOR = '#e53935';
+export const DEFAULT_WAIT_MARKER_COLOR = '#e040fb';
+/** Default `#fail` square color: red. */
+export const DEFAULT_FAIL_MARKER_COLOR = '#e53935';
+/** Color of a marker added in the settings tab (the user then picks its own). */
+export const DEFAULT_NEW_MARKER_COLOR = DEFAULT_DECISION_MARKER_COLOR;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 

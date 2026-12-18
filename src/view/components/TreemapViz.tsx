@@ -58,7 +58,7 @@ interface TreemapVizProps {
   filter: HeatmapTreeFilter;
   /** Hides empty files (and folders left empty) — HeatmapConfig.hideEmptyFiles. */
   hideEmptyFiles: boolean;
-  /** Which file + collapsed-folder tiles get which attention marks, and the mark colors. */
+  /** Which file + collapsed-folder tiles get which attention marks (stacked, with their colors). */
   attentionMarkerRule: AttentionMarkerRule;
   colorMode: ColorMode;
   gradKey: GradientKey;
@@ -529,7 +529,6 @@ export function TreemapViz({
                   hovered={d.data.path !== undefined && d.data.path === hoveredPath}
                   selected={d.data.path !== undefined && d.data.path === selectedPath}
                   attentionMarks={attentionMarkerRule.marksFor(d.data.tags)}
-                  attentionMarkerColors={attentionMarkerRule.colors}
                   colorMode={colorMode}
                   gradKey={gradKey}
                   field={field}

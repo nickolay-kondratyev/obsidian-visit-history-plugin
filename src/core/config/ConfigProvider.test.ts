@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigProviderDefault, ConfigSettingsHost } from './ConfigProvider';
 import { DevConfigOverrides } from './DevConfigOverridesReader';
+import { AttentionMarkerDefaults, type AttentionMarkerSetting } from '../../viewModel/AttentionMarkerSetting';
 
 type MutableHost = ConfigSettingsHost & {
   settings: {
@@ -8,12 +9,7 @@ type MutableHost = ConfigSettingsHost & {
     minFocusSecondsToRecord: number;
     heatmapFollowsFolderNotes: boolean;
     showHeatmapStatusBarButton: boolean;
-    attentionTags: string[];
-    innerAttentionTags: string[];
-    attentionRingColor: string;
-    innerAttentionRingColor: string;
-    squareAttentionTags: string[];
-    squareAttentionColor: string;
+    attentionMarkers: AttentionMarkerSetting[];
   };
 };
 
@@ -23,12 +19,7 @@ function makeHost(idleTimeoutSeconds: number, minFocusSecondsToRecord = 2): Muta
     minFocusSecondsToRecord,
     heatmapFollowsFolderNotes: true,
     showHeatmapStatusBarButton: true,
-    attentionTags: ['#decision'],
-    innerAttentionTags: ['#wait'],
-    attentionRingColor: '#e9973f',
-    innerAttentionRingColor: '#e040fb',
-    squareAttentionTags: ['#fail'],
-    squareAttentionColor: '#e53935',
+    attentionMarkers: AttentionMarkerDefaults.markers(),
   } };
 }
 
@@ -118,42 +109,14 @@ describe(ConfigProviderDefault.name, () => {
     });
   });
 
-  describe('getAttentionTags', () => {
+  describe('getAttentionMarkers', () => {
     // Live-read: a settings-tab edit applies to the next heatmap render.
     it('should reflect a live settings change', () => {
       const host = makeHost(180);
       const provider = new ConfigProviderDefault(host, {});
-      host.settings.attentionTags = ['#todo'];
-      expect(provider.getAttentionTags()).toEqual(['#todo']);
-    });
-  });
-
-  describe('getInnerAttentionTags', () => {
-    it('should reflect a live settings change', () => {
-      const host = makeHost(180);
-      const provider = new ConfigProviderDefault(host, {});
-      host.settings.innerAttentionTags = ['#blocked'];
-      expect(provider.getInnerAttentionTags()).toEqual(['#blocked']);
-    });
-  });
-
-  describe('getSquareAttentionTags', () => {
-    it('should reflect a live settings change', () => {
-      const host = makeHost(180);
-      const provider = new ConfigProviderDefault(host, {});
-      host.settings.squareAttentionTags = ['#broken'];
-      expect(provider.getSquareAttentionTags()).toEqual(['#broken']);
-    });
-  });
-
-  describe('getAttentionMarkerColors', () => {
-    it('should reflect live settings changes of all colors', () => {
-      const host = makeHost(180);
-      const provider = new ConfigProviderDefault(host, {});
-      host.settings.attentionRingColor = '#111111';
-      host.settings.innerAttentionRingColor = '#222222';
-      host.settings.squareAttentionColor = '#333333';
-      expect(provider.getAttentionMarkerColors()).toEqual({ outer: '#111111', inner: '#222222', square: '#333333' });
+      const edited: AttentionMarkerSetting[] = [{ shape: 'square', tags: ['#todo'], color: '#111111', order: 1 }];
+      host.settings.attentionMarkers = edited;
+      expect(provider.getAttentionMarkers()).toEqual(edited);
     });
   });
 });
