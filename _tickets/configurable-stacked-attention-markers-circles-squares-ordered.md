@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-18T19:23:27Z
 id: tid_663_e
 title: "Configurable stacked attention markers (circles + squares, ordered)"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-18T19:01:48Z
-status_updated_iso: 2026-12-18T19:01:48Z
+status_updated_iso: 2026-12-18T19:23:27Z
 type: feature
 priority: 1
 assignee: CC_WITH-nickolaykondratyev
