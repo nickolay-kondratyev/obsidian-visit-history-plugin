@@ -19,7 +19,7 @@ export interface RingSpot extends MarkSpotBase {
   readonly cyPx: number;
   /** Ring centerline radius. */
   readonly rPx: number;
-  /** Colored ring stroke width; scales with the mark size. */
+  /** Colored ring stroke width; fixed per stack (from the base size). */
   readonly ringStrokePx: number;
   /** Contrast halo stroke width (wider than the ring, drawn under it). */
   readonly haloStrokePx: number;
@@ -28,7 +28,7 @@ export interface RingSpot extends MarkSpotBase {
 /**
  * A square mark in ON-SCREEN px relative to the tile's top-left corner; its
  * outer extent (incl. the halo) is `sidePx + haloStrokePx`. FILLED when it is
- * the innermost drawn mark, else a FRAME (`frameStrokePx` set): a colored
+ * the innermost mark, else a FRAME (`frameStrokePx` set): a colored
  * stroke over a wider halo stroke on the same path, leaving a hole for the
  * marks inside it.
  */
@@ -53,89 +53,112 @@ export type AttentionMarkerSpots = readonly MarkSpot[];
 
 /** Same inset as the tile labels (TileLabelLayout). */
 const MARKER_PAD_PX = 3;
-/** Outermost mark size (outer extent incl. halo) as a share of the tile's shorter on-screen side. */
+/**
+ * Base size (outer extent incl. halo) = the INNERMOST mark's size, as a share of
+ * the tile's shorter on-screen side. A lone mark has exactly this size.
+ */
 const MARKER_SIZE_TO_TILE_SIDE = 0.38;
-/** Smallest outermost mark size; a tile that can't fit it (plus padding) shows no marker. */
+/** Smallest base size; a stack that can't fit with at least this base is trimmed from its innermost end. */
 const MARKER_MIN_SIZE_PX = 20;
-/** Largest outermost mark size — the marker never dominates a huge tile. */
-const MARKER_MAX_SIZE_PX = 64;
-/** A tile shows the marker only when its shorter on-screen side fits the minimum size plus padding. */
+/** Smallest shorter side that fits a lone mark (1 base unit) at the minimum base plus padding. */
 const MARKER_MIN_TILE_PX = MARKER_MIN_SIZE_PX + 2 * MARKER_PAD_PX;
-/** A nested mark smaller than this is too small to read: it and every mark inside it are not drawn. */
-const NESTED_MARK_MIN_SIZE_PX = 12;
-/** Colored ring stroke as a share of the ring's size. */
-const RING_STROKE_TO_SIZE = 0.12;
+/** Largest base size — a lone mark never dominates a huge tile. */
+const MARKER_MAX_SIZE_PX = 64;
+/*
+ * Band widths below are shares of the BASE size and FIXED for the whole stack:
+ * outer marks grow by these bands, they do not thicken with their own size.
+ */
+/** Colored ring stroke as a share of the base size. */
+const RING_STROKE_TO_BASE = 0.12;
 /** Halo stroke relative to the ring stroke — the halo shows on both sides of the ring. */
 const RING_HALO_TO_RING_STROKE = 2;
-/** Square corner radius as a share of its size — slightly rounded, still reads as a square. */
+/** Square corner radius as a share of its OWN size — slightly rounded at any size, still reads as a square. */
 const SQUARE_CORNER_RADIUS_TO_SIZE = 0.1;
-/** Filled square halo outline as a share of its size (thinner than a ring's halo — it only edges the fill). */
-const FILLED_SQUARE_HALO_TO_SIZE = 0.06;
-/**
- * Colored frame stroke of a square with a hole, as a share of its size —
- * thinner than a ring's, keeping the hole big: at the 64 px cap a
- * square ⊃ ring ⊃ square ⊃ ring stack still draws all four marks.
- */
-const FRAME_STROKE_TO_SIZE = 0.08;
-/** Frame halo stroke as a share of its size: shows 0.02 on each side of the colored frame stroke. */
-const FRAME_HALO_TO_SIZE = 0.12;
-/**
- * Room left between a hole's halo edge and the nested mark, as a share of the
- * PARENT's size. A ring's hole is 1 − 2·0.24 = 0.52 of its size, so a ring in a
- * ring is exactly half its parent (the pre-list inner ring look).
- */
-const NESTED_GAP_TO_PARENT_SIZE = 0.02;
+/** Filled square halo outline as a share of the base size (thinner than a ring's halo — it only edges the fill). */
+const FILLED_SQUARE_HALO_TO_BASE = 0.06;
+/** Colored frame stroke of a square with a hole, as a share of the base size — thinner than a ring's. */
+const FRAME_STROKE_TO_BASE = 0.08;
+/** Frame halo stroke as a share of the base size: shows 0.02 on each side of the colored frame stroke. */
+const FRAME_HALO_TO_BASE = 0.12;
+/** Room between a hole's halo edge and the mark inside it, as a share of the base size. */
+const NESTED_GAP_TO_BASE = 0.02;
+
+/** A mark with its outer extent (incl. halo) in base-size units (innermost = 1). */
+interface UnitSizedMark {
+  readonly mark: AttentionMark;
+  readonly unitSize: number;
+}
 
 /**
  * Places a tile's attention marks: concentric at the tile center, outermost
- * first. The outermost mark's size comes from the tile's shorter ON-SCREEN side
- * (clamped); each next mark fits inside the previous one's hole — a circle or
- * square in a square hole, or a circle in a ring hole, takes the hole's width;
- * a square in a ring hole is inscribed (÷ √2). Circles are always rings; a
- * square is a frame when a drawn mark sits inside it, else filled. Pure.
+ * first. The stack GROWS OUTWARD: the innermost mark takes the base size (from
+ * the tile's shorter ON-SCREEN side, clamped — a lone mark's size), and each
+ * outer mark wraps the one inside it with a band (its halo on both sides + a
+ * gap) of fixed width derived from the base size. A ring around a square
+ * circumscribes it (× √2). When the stack is wider than the tile (minus
+ * padding), the whole stack scales down uniformly; if that takes the base
+ * below its minimum, marks are dropped from the INNERMOST end (lowest
+ * priority) until the rest fits — only a tile too small for the outermost mark
+ * alone shows nothing. Circles are always rings; a square is
+ * a frame when a mark sits inside it, else filled. Pure.
  */
 export class AttentionMarkerLayout {
   /** The spots for `marks` (outermost first) on a tile of this on-screen size; `undefined` when the tile is too small. */
   static place(width: number, height: number, marks: AttentionMarks): AttentionMarkerSpots | undefined {
     const shorterSide = Math.min(width, height);
-    if (shorterSide < MARKER_MIN_TILE_PX || marks.length === 0) return undefined;
-    const sizes = AttentionMarkerLayout.nestedSizes(marks, shorterSide);
-    return sizes.map(({ mark, size }, depth) => {
-      const center = { cxPx: width / 2, cyPx: height / 2 };
-      if (mark.shape === 'circle') return AttentionMarkerLayout.ringSpot(center, size, depth, mark.color);
-      const holdsMark = depth < sizes.length - 1;
-      return AttentionMarkerLayout.squareSpot(center, size, depth, mark.color, holdsMark);
+    // Cheap exit for slivers (most tiles of a big vault): no trimmed stack can fit.
+    if (shorterSide < MARKER_MIN_TILE_PX) return undefined;
+    // Trim from the INNERMOST end (lowest priority), never the middle: a deep stack keeps its outer marks.
+    for (let drawn = marks.length; drawn > 0; drawn--) {
+      const unitSized = AttentionMarkerLayout.unitSizes(marks.slice(0, drawn));
+      const base = AttentionMarkerLayout.fittingBase(shorterSide, unitSized[0]?.unitSize ?? 1);
+      if (base !== undefined) return AttentionMarkerLayout.spots(width, height, unitSized, base);
+    }
+    return undefined;
+  }
+
+  /** The base size for a stack this many base units wide: preferred, else scaled to fit; `undefined` below the minimum. */
+  private static fittingBase(shorterSide: number, outermostUnitSize: number): number | undefined {
+    const preferredBase = Math.min(MARKER_MAX_SIZE_PX, Math.max(MARKER_MIN_SIZE_PX, shorterSide * MARKER_SIZE_TO_TILE_SIDE));
+    const base = Math.min(preferredBase, (shorterSide - 2 * MARKER_PAD_PX) / outermostUnitSize);
+    return base < MARKER_MIN_SIZE_PX ? undefined : base;
+  }
+
+  /** The drawn spots (outermost first) for a stack that fits at `base`. */
+  private static spots(width: number, height: number, unitSized: readonly UnitSizedMark[], base: number): MarkSpot[] {
+    const center = { cxPx: width / 2, cyPx: height / 2 };
+    return unitSized.map(({ mark, unitSize }, depth) => {
+      const size = unitSize * base;
+      if (mark.shape === 'circle') return AttentionMarkerLayout.ringSpot(center, size, base, depth, mark.color);
+      const holdsMark = depth < unitSized.length - 1;
+      return AttentionMarkerLayout.squareSpot(center, size, base, depth, mark.color, holdsMark);
     });
   }
 
-  /** Each drawn mark with its size (outer extent incl. halo); stops at the first nested mark below the minimum. */
-  private static nestedSizes(marks: AttentionMarks, shorterSide: number): { mark: AttentionMark; size: number }[] {
-    const sized: { mark: AttentionMark; size: number }[] = [];
-    let parent: { shape: AttentionMarkerShape; size: number } | undefined;
-    for (const mark of marks) {
-      const size = parent
-        ? AttentionMarkerLayout.nestedSize(parent.shape, parent.size, mark.shape)
-        : Math.min(MARKER_MAX_SIZE_PX, Math.max(MARKER_MIN_SIZE_PX, shorterSide * MARKER_SIZE_TO_TILE_SIDE));
-      if (parent && size < NESTED_MARK_MIN_SIZE_PX) break;
-      sized.push({ mark, size });
-      parent = { shape: mark.shape, size };
+  /** Each mark (outermost first) with its size in base units, grown outward from the innermost (= 1). */
+  private static unitSizes(marks: AttentionMarks): UnitSizedMark[] {
+    const sized: UnitSizedMark[] = [];
+    let child: UnitSizedMark | undefined;
+    for (const mark of [...marks].reverse()) {
+      const unitSize = child ? AttentionMarkerLayout.wrappingUnitSize(mark.shape, child) : 1;
+      child = { mark, unitSize };
+      sized.unshift(child);
     }
     return sized;
   }
 
-  /** The size of a `childShape` mark fitted inside a `parentShape` mark's hole. */
-  private static nestedSize(parentShape: AttentionMarkerShape, parentSize: number, childShape: AttentionMarkerShape): number {
-    const haloToSize = parentShape === 'circle' ? RING_STROKE_TO_SIZE * RING_HALO_TO_RING_STROKE : FRAME_HALO_TO_SIZE;
-    // The halo is the outermost stroke on both edges: the free hole is the size minus a halo on each side.
-    const holeWidth = parentSize * (1 - 2 * haloToSize);
-    const fit = holeWidth - parentSize * NESTED_GAP_TO_PARENT_SIZE;
-    const isSquareInRing = parentShape === 'circle' && childShape === 'square';
-    return isSquareInRing ? fit / Math.SQRT2 : fit;
+  /** The base-unit size of a `shape` mark wrapping `child`: its hole fits the child plus a gap, plus its halo on both sides. */
+  private static wrappingUnitSize(shape: AttentionMarkerShape, child: UnitSizedMark): number {
+    const isRingAroundSquare = shape === 'circle' && child.mark.shape === 'square';
+    // A square's diagonal must fit a round hole.
+    const childExtent = isRingAroundSquare ? child.unitSize * Math.SQRT2 : child.unitSize;
+    const haloToBase = shape === 'circle' ? RING_STROKE_TO_BASE * RING_HALO_TO_RING_STROKE : FRAME_HALO_TO_BASE;
+    return childExtent + NESTED_GAP_TO_BASE + 2 * haloToBase;
   }
 
-  /** A ring of the given size (incl. halo) at the center. */
-  private static ringSpot(center: { cxPx: number; cyPx: number }, size: number, depth: number, color: string): RingSpot {
-    const ringStrokePx = size * RING_STROKE_TO_SIZE;
+  /** A ring of the given size (incl. halo) at the center, banded from the base size. */
+  private static ringSpot(center: { cxPx: number; cyPx: number }, size: number, base: number, depth: number, color: string): RingSpot {
+    const ringStrokePx = base * RING_STROKE_TO_BASE;
     const haloStrokePx = ringStrokePx * RING_HALO_TO_RING_STROKE;
     // The halo's outer edge sits at r + halo / 2 = size / 2.
     return { shape: 'circle', depth, color, ...center, rPx: (size - haloStrokePx) / 2, ringStrokePx, haloStrokePx };
@@ -145,11 +168,12 @@ export class AttentionMarkerLayout {
   private static squareSpot(
     center: { cxPx: number; cyPx: number },
     size: number,
+    base: number,
     depth: number,
     color: string,
     holdsMark: boolean,
   ): SquareSpot {
-    const haloStrokePx = size * (holdsMark ? FRAME_HALO_TO_SIZE : FILLED_SQUARE_HALO_TO_SIZE);
+    const haloStrokePx = base * (holdsMark ? FRAME_HALO_TO_BASE : FILLED_SQUARE_HALO_TO_BASE);
     // The halo is centered on the path: inset by half of it so the outer edge spans exactly `size`.
     const sidePx = size - haloStrokePx;
     return {
@@ -161,7 +185,7 @@ export class AttentionMarkerLayout {
       sidePx,
       cornerRadiusPx: size * SQUARE_CORNER_RADIUS_TO_SIZE,
       haloStrokePx,
-      frameStrokePx: holdsMark ? size * FRAME_STROKE_TO_SIZE : undefined,
+      frameStrokePx: holdsMark ? base * FRAME_STROKE_TO_BASE : undefined,
     };
   }
 }

@@ -8,7 +8,7 @@ interface AttentionMarkerProps {
 /**
  * Attention marks on a file tile whose note carries configured marker tags (or
  * a collapsed folder tile — the union of its files' marks): concentric rings
- * and squares, outermost first, each in the previous one's hole (placement:
+ * and squares, outermost first, each wrapping the next one (placement:
  * AttentionMarkerLayout). Drawn in ON-SCREEN px inside a `scale(1 / zoom)`
  * group (like tile labels). Each mark has a contrasting halo so it reads over
  * any tile fill on light and dark themes. Mark colors are settings (per-node

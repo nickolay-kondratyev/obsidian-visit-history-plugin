@@ -80,7 +80,7 @@ const TOP_FOLDER_DEPTH = 1;
  * smaller line right under the title — only in height the title left unused
  * (the name keeps priority), never over the corner band. Attention marks
  * (file and collapsed-folder tiles; AttentionMarkerLayout) nest at the tile
- * center, sized from its shorter side; labels keep their full width and are
+ * center, grown outward from a base sized from its shorter side; labels keep their full width and are
  * drawn over them. Folder headers are one line
  * ("…" when cut) — the header strip has a fixed height.
  */

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { AttentionMarkerLayout, type MarkSpot, type RingSpot, type SquareSpot } from './AttentionMarkerLayout';
 import type { AttentionMark, AttentionMarks } from '../AttentionMarkerRule';
 
-// GIVEN outermost size = 38% of the shorter on-screen side, clamped to [20, 64];
-// min tile side 20 + 2 × 3 pad = 26; nested marks below 12 px are not drawn.
+// GIVEN base (innermost / lone mark) size = 38% of the shorter on-screen side,
+// clamped to [20, 64]; the stack grows outward and must fit the shorter side − 2 × 3 pad.
 const RING: AttentionMark = { shape: 'circle', color: '#e9973f' };
 const RING_2: AttentionMark = { shape: 'circle', color: '#e040fb' };
 const SQUARE: AttentionMark = { shape: 'square', color: '#e53935' };
 const SQUARE_2: AttentionMark = { shape: 'square', color: '#123456' };
-/** 400 px tile → outermost size 64 (the cap). */
+/** 400 px tile → base size 64 (the cap). */
 const HUGE = 400;
 
 /** A spot's outer extent incl. halo: diameter of a ring, side of a square. */
@@ -35,7 +35,7 @@ function square(spot: MarkSpot | undefined): SquareSpot | undefined {
 }
 
 describe('AttentionMarkerLayout', () => {
-  describe('place — outermost mark', () => {
+  describe('place — lone mark', () => {
     it('should center a ring on the tile', () => {
       const spot = ring(place([RING], 100, 60)[0]);
 
@@ -86,10 +86,6 @@ describe('AttentionMarkerLayout', () => {
         .toEqual([81, 31, 38]);
     });
 
-    it('should give the outermost mark the same size whatever its shape', () => {
-      expect(sizeOf(place([SQUARE, RING])[0])).toBeCloseTo(sizeOf(place([RING])[0]) ?? 0);
-    });
-
     it('should round a square\'s corners only slightly', () => {
       const spot = square(place([SQUARE])[0]);
 
@@ -114,10 +110,24 @@ describe('AttentionMarkerLayout', () => {
       expect([...center, ring(spots[1])?.cxPx, ring(spots[1])?.cyPx]).toEqual([100, 50, 100, 50]);
     });
 
-    it('should size a ring in a ring at half its parent (the pre-list inner ring look)', () => {
-      const spots = place([RING, RING_2]);
+    it('should give the innermost mark of a stack the lone-mark size', () => {
+      expect(sizeOf(place([SQUARE, RING, SQUARE_2, RING_2])[3])).toBeCloseTo(sizeOf(place([RING_2])[0]) ?? 0);
+    });
 
-      expect(sizeOf(spots[1])).toBeCloseTo(32);
+    it('should grow a ring around a ring by its halo on both sides plus a gap', () => {
+      // 64 + 64 × (0.02 + 2 × 0.24) = 96
+      expect(sizeOf(place([RING, RING_2])[0])).toBeCloseTo(96);
+    });
+
+    it('should circumscribe a square with a ring (diagonal + gap + halos)', () => {
+      // 64 × √2 + 64 × (0.02 + 2 × 0.24)
+      expect(sizeOf(place([RING, SQUARE])[0])).toBeCloseTo(64 * Math.SQRT2 + 32);
+    });
+
+    it('should keep the band widths of an outer ring at the base size\'s, not its own', () => {
+      const [outer, inner] = place([RING, RING_2]);
+
+      expect(ring(outer)?.ringStrokePx).toBeCloseTo(ring(inner)?.ringStrokePx ?? 0);
     });
 
     it.each([
@@ -125,7 +135,7 @@ describe('AttentionMarkerLayout', () => {
       ['ring in square', [SQUARE, RING]],
       ['square in ring', [RING, SQUARE]],
       ['square in square', [SQUARE, SQUARE_2]],
-    ] as const)('should fit a %s inside the parent\'s hole', (_name, marks) => {
+    ] as const)('should wrap a %s with the child inside the parent\'s hole', (_name, marks) => {
       const [parent, child] = place(marks);
       const childExtent = child?.shape === 'square' && parent?.shape === 'circle'
         ? (sizeOf(child) ?? 0) * Math.SQRT2 // a square's diagonal must fit a round hole
@@ -134,18 +144,10 @@ describe('AttentionMarkerLayout', () => {
       expect(parent && childExtent < holeOf(parent)).toBe(true);
     });
 
-    it('should inscribe a square in a ring (side = ring\'s fit ÷ √2)', () => {
-      const asRing = sizeOf(place([RING, RING_2])[1]) ?? 0;
+    it('should make every outer mark larger than the mark inside it', () => {
+      const sizes = place([SQUARE, RING, SQUARE_2, RING_2]).map(s => sizeOf(s) ?? 0);
 
-      expect(sizeOf(place([RING, SQUARE])[1])).toBeCloseTo(asRing / Math.SQRT2);
-    });
-
-    it('should give a ring in a square the full hole width (bigger than in a ring)', () => {
-      expect(sizeOf(place([SQUARE, RING])[1])).toBeGreaterThan(sizeOf(place([RING, RING_2])[1]) ?? 0);
-    });
-
-    it('should fit a ring and a square the same in a square hole', () => {
-      expect(sizeOf(place([SQUARE, RING])[1])).toBeCloseTo(sizeOf(place([SQUARE, SQUARE_2])[1]) ?? 0);
+      expect(sizes.every((size, i) => i === 0 || size < (sizes[i - 1] ?? 0))).toBe(true);
     });
 
     it('should draw a square that holds a mark as a frame', () => {
@@ -167,32 +169,58 @@ describe('AttentionMarkerLayout', () => {
     });
   });
 
-  describe('place — depth cutoff', () => {
-    it('should show a nested ring just above the minimum size', () => {
-      // shorter side 64 → outer 24.32, nested ring 12.16 ≥ 12
-      expect(place([RING, RING_2], 100, 64)).toHaveLength(2);
+  describe('place — fitting the tile', () => {
+    // GIVEN [SQUARE, RING, SQUARE_2, RING_2] grows to ≈ 2.54 × the base size.
+    const STACK = [SQUARE, RING, SQUARE_2, RING_2];
+
+    it('should scale a stack too big for the tile down so it fits inside the padding', () => {
+      // shorter side 100 → base 38 → stack ≈ 96.6 > 94 → scaled to 94
+      expect(sizeOf(place(STACK, 200, 100)[0])).toBeCloseTo(94);
     });
 
-    it('should drop a nested ring below the minimum size, keeping the outer one', () => {
-      // shorter side 60 → outer 22.8, nested ring 11.4 < 12
-      expect(place([RING, RING_2], 100, 60).map(s => s.color)).toEqual([RING.color]);
+    it('should scale the whole stack uniformly (inner-to-outer size ratio kept)', () => {
+      const big = place(STACK);
+      const fitted = place(STACK, 200, 100);
+      const ratio = (spots: readonly MarkSpot[]): number => (sizeOf(spots[3]) ?? 0) / (sizeOf(spots[0]) ?? 1);
+
+      expect(ratio(fitted)).toBeCloseTo(ratio(big));
     });
 
-    it('should drop every mark inside a dropped one', () => {
-      // 64 → ring 32 → square (32 × 0.52 − 0.64) / √2 ≈ 11.3 < 12: dropped, and the ring inside it too
-      expect(place([RING, RING_2, SQUARE, RING]).map(s => s.depth)).toEqual([0, 1]);
+    it('should scale the band widths with the stack', () => {
+      // base 38 → scaled by 94 / 96.6: ring stroke < 38 × 0.12
+      expect(ring(place(STACK, 200, 100)[1])?.ringStrokePx).toBeLessThan(38 * 0.12);
     });
 
-    it('should drop a square inscribed in a ring when too small', () => {
-      // shorter side 64 → ring 24.32 → square ≈ 8.6 < 12
-      expect(place([RING, SQUARE, RING_2], 100, 64).map(s => s.shape)).toEqual(['circle']);
+    it('should keep all marks when the scaled base stays at the minimum or above', () => {
+      // shorter side 36 → base 20, two rings 30 ≤ 30
+      expect(place([RING, RING_2], 100, 36)).toHaveLength(2);
     });
 
-    it('should fill a square whose inner mark is too small to draw', () => {
-      // shorter side 40 → square 20 (min) → square 14.8 → ring 10.95 < 12: dropped
-      const spots = place([SQUARE, SQUARE_2, RING], 100, 40);
+    it('should drop the innermost ring when the stack can\'t fit at the minimum base', () => {
+      // shorter side 35 → two rings need base 29 / 1.5 ≈ 19.3 < 20 → outer ring alone
+      expect(place([RING, RING_2], 100, 35).map(s => s.color)).toEqual([RING.color]);
+    });
 
-      expect([spots.length, square(spots[1])?.frameStrokePx]).toEqual([2, undefined]);
+    it('should give the kept outermost mark the base size after trimming', () => {
+      expect(sizeOf(place([RING, RING_2], 100, 35)[0])).toBeCloseTo(sizeOf(place([RING], 100, 35)[0]) ?? 0);
+    });
+
+    it('should fill a square that became the innermost after trimming', () => {
+      // shorter side 30 → square ⊃ ring needs base 24 / 1.26 ≈ 19 < 20 → square alone, filled
+      const spots = place([SQUARE, RING], 100, 30);
+
+      expect([spots.length, square(spots[0])?.frameStrokePx]).toEqual([1, undefined]);
+    });
+
+    it('should trim only as far as needed, keeping the outer marks in order', () => {
+      // shorter side 54 → the 4-stack (≈ 2.54 bases) needs ≥ 56.8; square ⊃ ring ⊃ filled square (≈ 2.17) needs ≥ 49.5
+      const spots = place(STACK, 100, 54);
+
+      expect(spots.map(s => s.color)).toEqual([SQUARE.color, RING.color, SQUARE_2.color]);
+    });
+
+    it('should hide the marker only when the outermost mark alone can\'t fit', () => {
+      expect(AttentionMarkerLayout.place(100, 25, [RING, RING_2])).toBeUndefined();
     });
   });
 });

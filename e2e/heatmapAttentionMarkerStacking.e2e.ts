@@ -1,7 +1,8 @@
 // Heatmap attention markers with a CUSTOM marker list seeded into data.json:
 // square(1) ⊃ circle(2) ⊃ square(3) ⊃ circle(4) on one big tile draws all four
 // marks in that order (squares with a mark inside are frames, the innermost
-// mark a ring), and an order tie sorts alphabetically by tags. Placement math is
+// mark a ring), the stack grows OUTWARD (innermost = a lone mark's size), and an
+// order tie sorts alphabetically by tags. Placement math is
 // unit-tested (AttentionMarkerLayout); this proves the real-Obsidian wiring.
 // Default-list behavior + Settings edits: heatmapAttentionMarker.e2e.ts.
 import { expect, test, type Page } from '@playwright/test';
@@ -16,12 +17,19 @@ const SCREENSHOT_DIR = join(process.cwd(), '.out');
 const SCREENSHOT_DARK = join(SCREENSHOT_DIR, 'heatmap-attention-stack-dark.png');
 const SCREENSHOT_LIGHT = join(SCREENSHOT_DIR, 'heatmap-attention-stack-light.png');
 const VIEWPORT = { width: 1280, height: 800 } as const;
-/** Big enough that each of the few tiles hits the 64 px marker cap (shorter side ≥ 64 / 0.38 ≈ 168 px). */
+/**
+ * Big enough that each of the few tiles hits the 64 px base cap UNSCALED: a lone
+ * mark needs a shorter side ≥ 64 / 0.38 ≈ 168 px, the 4-stack (≈ 2.54 bases)
+ * ≥ 2.54 × 64 + 2 × 3 ≈ 169 px. The innermost-vs-lone size test relies on it.
+ */
 const BIG_BYTES = 20_000;
 const TIE_ORDER = 10;
 
 const FOUR_STACK_PATH = `${ROOT_FOLDER}/Four stack.md`;
 const TIE_PATH = `${ROOT_FOLDER}/Order tie.md`;
+const LONE_PATH = `${ROOT_FOLDER}/Lone ring.md`;
+/** Sub-pixel rounding slack when comparing on-screen mark sizes. */
+const SIZE_TOLERANCE_PX = 1;
 
 const MARKERS: readonly AttentionMarkerSeed[] = [
   // Listed out of order on purpose: stacking follows `order`, not list position.
@@ -51,6 +59,16 @@ async function stackOn(page: Page, path: string): Promise<string[]> {
       .map((mark) => mark.label));
 }
 
+/** On-screen widths of a tile's marks, outermost first. */
+async function markWidthsOn(page: Page, path: string): Promise<number[]> {
+  return page
+    .locator(`.vault-heatmap-view [data-path="${path}"] [data-attention-depth]`)
+    .evaluateAll((els) => els
+      .map((el) => ({ depth: Number(el.getAttribute('data-attention-depth')), width: el.getBoundingClientRect().width }))
+      .sort((a, b) => a.depth - b.depth)
+      .map((mark) => mark.width));
+}
+
 async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await page.evaluate((t) => {
     document.body.classList.remove('theme-dark', 'theme-light');
@@ -70,6 +88,7 @@ test.describe('heatmap attention markers (custom stack)', () => {
       seedFiles: [
         { path: FOUR_STACK_PATH, content: note(['s1', 'c2', 's3', 'c4']) },
         { path: TIE_PATH, content: note(['zeta', 'alpha']) },
+        { path: LONE_PATH, content: note(['c4']) },
         { path: `${ROOT_FOLDER}/Plain.md`, content: note(['other']) },
       ],
     });
@@ -109,6 +128,22 @@ test.describe('heatmap attention markers (custom stack)', () => {
     await page().screenshot({ path: SCREENSHOT_DARK });
     await setTheme(page(), 'light');
     await page().screenshot({ path: SCREENSHOT_LIGHT });
+  });
+
+  test('should grow the stack outward: each outer mark wider than the one inside it', async () => {
+    await expect.poll(() => stackOn(page(), FOUR_STACK_PATH)).toHaveLength(4);
+    const widths = await markWidthsOn(page(), FOUR_STACK_PATH);
+
+    expect(widths.every((w, i) => i === 0 || w < (widths[i - 1] ?? 0))).toBe(true);
+  });
+
+  test('should give the innermost mark of a stack the size of a lone mark (both tiles at the base cap)', async () => {
+    await expect.poll(() => stackOn(page(), FOUR_STACK_PATH)).toHaveLength(4);
+    await expect.poll(() => stackOn(page(), LONE_PATH)).toEqual(['circle']);
+    const innermost = (await markWidthsOn(page(), FOUR_STACK_PATH))[3] ?? 0;
+    const [lone] = await markWidthsOn(page(), LONE_PATH);
+
+    expect(Math.abs(innermost - (lone ?? 0))).toBeLessThanOrEqual(SIZE_TOLERANCE_PX);
   });
 
   test('should color each depth with its own marker color', async () => {

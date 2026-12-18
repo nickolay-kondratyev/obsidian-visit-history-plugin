@@ -396,13 +396,18 @@ markers. Each mark sits over a darker halo — readable on any fill, light + dar
   key yields NO tags, so no mark — pinned by e2e; we follow Obsidian).
 - Placement: `AttentionMarkerLayout` (via `TileLabelLayout`), on-screen px in
   a `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. The
-  outermost mark's extent (incl. halo) = 38% of the tile's shorter ON-SCREEN
-  side, clamped 20–64 px; hidden below a 26 px shorter side. Each next mark
-  fits the previous one's hole: a ring in a ring = half its size; a circle in
-  a square hole takes the hole's width; a square in a ring is inscribed
-  (÷ √2). A nested mark below 12 px is not drawn, nor anything inside it (at
-  the 64 px cap a square ⊃ ring ⊃ square ⊃ ring stack still draws all four).
-  Circles are always rings; a square with a drawn mark inside is a FRAME, the
+  stack GROWS OUTWARD: the INNERMOST mark's extent (incl. halo) = the base size
+  = 38% of the tile's shorter ON-SCREEN side, clamped 20–64 px (a lone mark has
+  exactly this size). Each outer mark wraps the one inside it: hole = child
+  extent + gap (a ring around a square circumscribes it: × √2), plus its halo
+  on both sides. Band widths (ring/frame strokes, halos, gap) are fixed per
+  stack, derived from the base size — outer rings do not get fatter. A stack
+  wider than the shorter side − 2 × 3 px padding scales down uniformly; if the
+  base would drop below 20 px, marks are dropped from the INNERMOST end (lowest
+  priority, never the middle) until the rest fits — the new innermost takes the
+  base size (a square left innermost is filled). Only a tile too small for the
+  outermost mark alone (shorter side < 26 px) shows nothing.
+  Circles are always rings; a square with a mark inside is a FRAME, the
   innermost square is FILLED. Mark colors are inline per-node strokes/fills;
   the halo color is in `styles.css`. Labels keep their full width and paint
   over the marks. Not on the tooltip / touch details card.
