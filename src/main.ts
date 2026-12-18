@@ -12,6 +12,7 @@ import { CSS_CLASS_HEATMAP_ACTIVE, VaultTreemapView, VIEW_TYPE_TREEMAP } from '.
 import { HeatmapLeafCandidate, HeatmapLeafFinder } from './view/HeatmapLeafFinder';
 import { HeatmapViewStateCodec } from './viewModel/HeatmapViewState';
 import { HeatmapStatusBarButton } from './statusBar/HeatmapStatusBarButton';
+import { NoteAgeStatusBarItem } from './statusBar/NoteAgeStatusBarItem';
 import { VisitHistorySettingTab } from './settingsTab/VisitHistorySettingTab';
 import { INLINE_NOTE_ACTION_NAME } from './core/service/inlineNote/impl/ModalInlineNoteDialogs';
 import { ReadingViewEmbedIconProcessor } from './editorChrome/embedInlineIcon/ReadingViewEmbedIconProcessor';
@@ -223,6 +224,9 @@ export default class VisitHistoryPlugin extends Plugin {
       () => pluginFactory.configProvider.isHeatmapStatusBarButtonShown(),
       openHeatmapAtLastFolder,
     );
+
+    // Active note's modified/created ages — quick staleness read on opening a note.
+    new NoteAgeStatusBarItem(this);
 
     // Hide the status bar while the heatmap view is the ACTIVE view.
     // CSS-only (body class → styles.css): removing the class restores the
