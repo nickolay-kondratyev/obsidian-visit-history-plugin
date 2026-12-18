@@ -225,8 +225,8 @@ export default class VisitHistoryPlugin extends Plugin {
       openHeatmapAtLastFolder,
     );
 
-    // Active note's modified/created ages — quick staleness read on opening a note.
-    new NoteAgeStatusBarItem(this);
+    // Active note's modified/created ages, on its heatmap color — quick staleness read on opening a note.
+    new NoteAgeStatusBarItem(this, pluginFactory.visitHistoryApi);
 
     // Hide the status bar while the heatmap view is the ACTIVE view.
     // CSS-only (body class → styles.css): removing the class restores the

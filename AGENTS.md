@@ -167,7 +167,9 @@ src/
   statusBar/                # HeatmapStatusBarButton (Obsidian boundary): status-bar
                             # item → heatmap at the last viewed folder
                             # + NoteAgeStatusBarItem: active md note's modified/
-                            # created ages (texts: viewModel/NoteAgeLabel); desktop only
+                            # created ages (texts: viewModel/NoteAgeLabel) on the note's
+                            # heatmap tile color (public API getFileColorV1 — the one
+                            # color owner; text via ReadableTextColor); desktop only
 
   settingsTab/              # VisitHistorySettingTab (Settings → Visit History):
                             # idle timeout, min focus time, heatmap follows folder

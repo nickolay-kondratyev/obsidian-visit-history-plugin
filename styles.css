@@ -26,6 +26,15 @@ body.vault-heatmap-active .status-bar-mobile {
   order: -1;
 }
 
+/* Note-age status item on the active note's heatmap tile color
+   (src/statusBar/NoteAgeStatusBarItem.ts sets the vars). */
+.status-bar > .vh-note-age-status-bar-item.mod-heat-colored {
+  background-color: var(--vh-note-age-bg);
+  color: var(--vh-note-age-fg);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
+}
+
 /* Embed "inline note" icon (src/editorChrome/embedInlineIcon/) — sits right
    beside Obsidian's own "open link" icon (.markdown-embed-link) in a note
    embed's top-right corner. Mirrors that icon's rules (Obsidian 1.12.7
