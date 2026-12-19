@@ -21,7 +21,9 @@ an open heatmap updating live on create (incl. an external disk write)/edit/dele
 subfolder while keeping drill, zoom, filter and open popover, and catching up on an edit made
 while it was a background tab (`heatmapLiveUpdate.e2e.ts`),
 a heatmap staying drilled into its folder across a real app reload (`heatmapRemembersDrillDown.e2e.ts`,
-via `ObsidianHarness.reloadApp`),
+via `ObsidianHarness.reloadApp`), "Open vault heatmap" revealing an already-open heatmap tab
+(drilled, filtered, zoomed, or folder-targeted) instead of opening a duplicate
+(`heatmapOpenExistingTab.e2e.ts`),
 heatmap touch taps with REAL touch input (`heatmapTouchTap.e2e.ts`: tap a file → details
 card, tap Open → file active; writes a card screenshot to `.out/`), Back from a note opened in the heatmap
 returning to the heatmap at the same drilled-in folder — plain click opens in the heatmap's

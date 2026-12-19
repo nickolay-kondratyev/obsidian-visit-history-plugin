@@ -8,10 +8,6 @@
  */
 export interface HeatmapLeafCandidate<L> {
   readonly leaf: L;
-  /** Vault-LEVEL heatmap (opened with no target folder), not folder-targeted. */
-  readonly isVaultLevel: boolean;
-  /** Currently RENDERING the whole-vault root (not drilled into a folder). */
-  readonly isAtVaultRoot: boolean;
   /** Vault folder the view is CURRENTLY drilled into; undefined = vault root. */
   readonly currentFolderPath: string | undefined;
 }
@@ -23,22 +19,22 @@ export class HeatmapLeafFinder {
   private constructor() {}
 
   /**
-   * The first candidate that is a vault-level heatmap currently at the vault
-   * root, or `null` when none — the caller then opens a new heatmap. A
-   * drilled-in or folder-targeted view never blocks a fresh vault-level open
-   * (owner decision).
+   * The first already-open heatmap leaf — whatever it shows (vault root,
+   * drilled into a folder, folder-targeted) — or `null` when none: the caller
+   * then opens a new heatmap. Revealing keeps that tab's state (drill, zoom,
+   * filters). A deferred (restored, never-shown) leaf counts too: it IS open.
    */
-  static firstVaultRootLeaf<L>(
+  static firstLeaf<L>(
     candidates: ReadonlyArray<HeatmapLeafCandidate<L>>,
   ): L | null {
-    return candidates.find(c => c.isVaultLevel && c.isAtVaultRoot)?.leaf ?? null;
+    return candidates[0]?.leaf ?? null;
   }
 
   /**
    * The first candidate (vault-level or folder-targeted) currently drilled
    * into `folderPath`, or `null` when none — the caller then opens a new
-   * heatmap at that folder. The vault root is NOT a folder here: use
-   * {@link firstVaultRootLeaf} for it.
+   * heatmap at that folder. The vault root is NOT a folder here: a root
+   * target goes through the vault-level open ({@link firstLeaf}).
    */
   static firstLeafAtFolder<L>(
     candidates: ReadonlyArray<HeatmapLeafCandidate<L>>,
