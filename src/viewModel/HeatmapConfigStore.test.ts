@@ -44,6 +44,27 @@ describe('PluginHeatmapConfigStore', () => {
       // THEN the settings' heatmap config is returned
       expect(store.load()).toBe(DEFAULT_HEATMAP_CONFIG);
     });
+
+    it('should return the pending config while its save is still debounced', () => {
+      // GIVEN a change still inside the debounce window
+      const store = new PluginHeatmapConfigStore(host);
+      const pending = makeConfig(30);
+      store.save(pending);
+      // WHEN a reopened view loads the config
+      // THEN it sees the pending change, not the stale settings copy
+      expect(store.load()).toBe(pending);
+    });
+
+    it('should return the settings config once the debounce window elapses', () => {
+      // GIVEN a flushed save
+      const store = new PluginHeatmapConfigStore(host);
+      const saved = makeConfig(30);
+      store.save(saved);
+      vi.runAllTimers();
+      // WHEN loading
+      // THEN the persisted settings copy is returned
+      expect(store.load()).toBe(saved);
+    });
   });
 
   describe('save', () => {

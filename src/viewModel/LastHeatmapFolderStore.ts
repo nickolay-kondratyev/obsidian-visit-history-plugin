@@ -10,7 +10,7 @@ export interface VaultLocalStorage {
 /**
  * Remembers the folder the user last viewed in ANY heatmap view (the drill
  * folder each view reports; undefined = vault root), so the status-bar button
- * can reopen the heatmap there.
+ * and a fresh vault-level open (command/ribbon) reopen the heatmap there.
  *
  * WHY vault-scoped localStorage (not data.json): a folder path only means
  * something in its own vault, and the value changes on every drill — it must

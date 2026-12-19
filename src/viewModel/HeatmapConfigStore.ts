@@ -5,6 +5,9 @@ import { HeatmapConfig } from './heatmapConfig';
  *
  * The React components depend on this interface — never on the plugin
  * directly. Wired in PluginFactory, handed to App by VaultTreemapView.
+ *
+ * Sticky across restarts (data.json) AND across closing/reopening a heatmap
+ * view: `load()` sees a debounced-but-unflushed save.
  */
 export interface HeatmapConfigStore {
   /** The config to start the view with (sanitized at plugin load). */
@@ -51,7 +54,10 @@ export class PluginHeatmapConfigStore implements HeatmapConfigStore {
   }
 
   load(): HeatmapConfig {
-    return this.plugin.settings.heatmap;
+    // A save still inside its debounce window is the user's latest choice:
+    // a view closed and reopened within the window must not read the stale
+    // settings object (the timer has not flushed yet).
+    return this.pending ?? this.plugin.settings.heatmap;
   }
 
   save(config: HeatmapConfig): void {

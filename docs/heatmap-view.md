@@ -11,7 +11,11 @@ instead of opening a duplicate, keeping that tab's drill, filter and other
 choices (`HeatmapLeafFinder.firstLeaf`; folder-targeted opens still open
 fresh). A reveal also makes the leaf ACTIVE (`revealLeaf` alone only selects
 the tab — the old note would stay active). A deferred (restored,
-never-shown) leaf counts too.
+never-shown) leaf counts too. When NO heatmap is open, the open starts at the
+folder last viewed in any heatmap (`LastHeatmapFolderStore`, vault root when
+none) — closing and reopening the heatmap keeps the folder choice; filters
+and config panel settings are sticky in `settings.heatmap` (see "Config
+persistence").
 
 ## Status-bar button (open at last folder)
 
@@ -26,7 +30,9 @@ undefined = vault root). The tooltip names the target (`HeatmapStatusBarLabel`:
 at that folder (vault-level or folder-targeted) is revealed
 (`HeatmapLeafFinder.firstLeafAtFolder`), else a new folder-targeted heatmap
 opens there (a deleted folder renders its nearest existing ancestor); the
-vault root goes through the vault-level open + dedupe above. Setting
+vault root goes through the vault-level open + dedupe above. The same store
+seeds a fresh vault-level open (command / ribbon), so closing and reopening
+keeps the folder choice. Setting
 `showHeatmapStatusBarButton` (default on) shows/hides it live — every
 `saveSettings` re-syncs the item, created once and only toggled. Desktop
 only: the mobile apps have no status bar (ribbon/command remain). Like
@@ -100,6 +106,10 @@ undefined: JSON drops undefined keys, so a folder-targeted view backed out to
 the root would come back at its open target. App is keyed by that START
 folder: a different start remounts it, the same start keeps the live App and
 its navigation. "Back" after a restore walks up to the parent as usual.
+A CLOSED heatmap tab loses its leaf state; reopening via the vault-level
+command/ribbon starts at `LastHeatmapFolderStore` (the last drill folder
+viewed in any heatmap; the vault root after backing out), so the folder
+choice survives close + reopen too.
 
 Drill-down nav is PATH-based: `App` stores only `folderSegments` (vault-
 relative folder path) and derives the ancestor trail / current root from the
@@ -252,7 +262,9 @@ so it sticks across restarts:
   (`viewModel/HeatmapConfigStore.ts`), handed in by `VaultTreemapView`
   from `PluginFactory`.
 - `PluginHeatmapConfigStore` DEBOUNCES saves (slider drags fire a change
-  per pixel) and flushes pending writes on plugin unload.
+  per pixel) and flushes pending writes on plugin unload. `load()` returns a
+  still-debounced pending config, so closing and reopening a heatmap inside
+  the debounce window keeps the latest change.
 - `HeatmapConfigSanitizer` validates the persisted shape at load
   (data.json is user-editable): invalid fields fall back to defaults,
   out-of-bounds values are clamped, `hot < cold` is enforced.
