@@ -184,14 +184,17 @@ export default class VisitHistoryPlugin extends Plugin {
     // Vault-level open (command + ribbon): if ANY heatmap is already open
     // (at the root, drilled into a folder, or folder-targeted), reveal that
     // tab silently — keeping its filter, drill and other choices — instead of
-    // opening a duplicate. Folder-targeted opens are unaffected.
+    // opening a duplicate. Otherwise open at the folder last viewed in any
+    // heatmap (filters and config are sticky in settings.heatmap; the folder
+    // position is remembered in LastHeatmapFolderStore) so closing and
+    // reopening the heatmap keeps the user's place.
     const revealOrOpenVaultHeatmap = () => {
       const existing = this.findExistingHeatmapLeaf();
       if (existing !== null) {
         revealAndActivate(existing);
         return;
       }
-      openHeatmap();
+      openHeatmap(pluginFactory.lastHeatmapFolderStore.get());
     };
 
     this.addCommand({
