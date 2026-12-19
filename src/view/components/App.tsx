@@ -42,14 +42,6 @@ interface AppProps {
    */
   onFolderPathChange?: (folderPath: string | undefined) => void;
   /**
-   * Reports whether the view is CURRENTLY rendering the whole-vault root
-   * (fired on mount and whenever it flips). The ItemView host uses it so the
-   * "open vault heatmap" command can reveal an existing vault-root heatmap
-   * instead of opening a duplicate. Derived from the RENDERED trail, not raw
-   * folderSegments — an unresolvable path renders its nearest ancestor (or the root).
-   */
-  onAtVaultRootChange?: (atRoot: boolean) => void;
-  /**
    * Restores modified times from git history; undefined when the vault is
    * not a git repo (no button then).
    */
@@ -87,7 +79,6 @@ export function App({
   configStore,
   contentTermMatcher,
   initialFolderPath,
-  onAtVaultRootChange,
   onFolderPathChange,
   onRestoreModifiedTimesFromGit,
   registerFollowFolder,
@@ -278,14 +269,6 @@ export function App({
   // Breadcrumb derives from the RESOLVED trail (not raw segments) so it
   // always names what is actually rendered.
   const breadcrumb = useMemo(() => trail.map(n => n.name), [trail]);
-
-  // Report vault-root state to the ItemView host (empty trail = rendering the
-  // whole-vault root). Derived from the RENDERED trail so an unresolvable path
-  // — which falls back to an ancestor/the root — is reported truthfully.
-  const atVaultRoot = trail.length === 0;
-  useEffect(() => {
-    onAtVaultRootChange?.(atVaultRoot);
-  }, [atVaultRoot, onAtVaultRootChange]);
 
   const clusteredTimestamps = ClusteredTimestampsRule.forLiveConfig(
     stats.clusteredTimestamps,

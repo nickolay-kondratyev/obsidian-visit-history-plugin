@@ -5,13 +5,13 @@ Zoomable treemap of the vault, colored by file activity. Opened via the
 below), or a folder's file-tree context menu ("Open heatmap for folder" — opens pre-drilled into that
 folder; "back" still walks up through every ancestor to the vault root).
 
-A vault-level open (command / ribbon) that finds an existing vault-level
-heatmap CURRENTLY at the vault root reveals it instead of
-duplicating (`HeatmapLeafFinder` + `VaultTreemapView.isAtVaultRoot()`);
-a drilled-in vault view or any folder-targeted view never blocks a fresh
-open. A reveal also makes the leaf ACTIVE (`revealLeaf` alone only selects
+A vault-level open (command / ribbon) that finds ANY already-open heatmap tab
+— at the vault root, drilled into a folder, or folder-targeted — reveals it
+instead of opening a duplicate, keeping that tab's drill, filter and other
+choices (`HeatmapLeafFinder.firstLeaf`; folder-targeted opens still open
+fresh). A reveal also makes the leaf ACTIVE (`revealLeaf` alone only selects
 the tab — the old note would stay active). A deferred (restored,
-never-shown) leaf counts too, via its saved view state.
+never-shown) leaf counts too.
 
 ## Status-bar button (open at last folder)
 

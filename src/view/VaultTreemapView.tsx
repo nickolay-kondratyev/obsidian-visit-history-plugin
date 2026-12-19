@@ -74,14 +74,6 @@ export class VaultTreemapView extends ItemView {
    * report its old position after setState changed the start.
    */
   private startFolderPath: string | undefined;
-  /**
-   * Whether the React app is CURRENTLY rendering the whole-vault root
-   * (updated via {@link handleAtVaultRootChange} from App's onAtVaultRootChange).
-   * Defaults to true: a freshly opened vault-level view starts at the root.
-   * For a folder-targeted view this may lag until App reports, but that never
-   * mis-triggers the guard because {@link isVaultLevel} is false there.
-   */
-  private atVaultRoot = true;
   /** App's "drill into folder" function; undefined until App mounts. */
   private followFolder: ((folderPath: string) => void) | undefined;
 
@@ -94,31 +86,18 @@ export class VaultTreemapView extends ItemView {
     this.pluginFactory = pluginFactory;
   }
 
-  // ── Duplicate-open guard surface (read by main.ts) ────────────────────
-  // (vault-root dedupe + status-bar "open at last folder" reveal)
-
-  /** Vault-LEVEL heatmap (no target folder) vs. a folder-targeted one. */
-  isVaultLevel(): boolean {
-    return this.folderPath === undefined;
-  }
-
-  /** Whether the view is currently rendering the whole-vault root. */
-  isAtVaultRoot(): boolean {
-    return this.atVaultRoot;
-  }
+  // ── Open-guard surface (read by main.ts) ──────────────────────────────
+  // (vault-level open reveal + status-bar "open at last folder" reveal)
 
   /** Folder the view is currently drilled into; undefined = vault root. */
   getCurrentFolderPath(): string | undefined {
     return this.currentFolderPath;
   }
 
-  private readonly handleAtVaultRootChange = (atRoot: boolean): void => {
-    this.atVaultRoot = atRoot;
-  };
-
   private readonly handleFolderPathChange = (folderPath: string | undefined): void => {
-    // Before the dedupe: App's mount report of its START folder equals the
-    // value setState pre-set, yet opening/restoring a heatmap there IS viewing it.
+    // Before the stored-report check: App's mount report of its START folder
+    // equals the value setState pre-set, yet opening/restoring a heatmap there
+    // IS viewing it.
     this.pluginFactory.lastHeatmapFolderStore.set(folderPath);
     if (folderPath === this.currentFolderPath) return;
     this.currentFolderPath = folderPath;
@@ -198,12 +177,11 @@ export class VaultTreemapView extends ItemView {
     const startFolderPath = viewState.currentFolderPath;
     // Only a NEW start remounts App (React key) — reset the reported position
     // then, ahead of the new App's mount report (closes the window where the
-    // dedupe guard would see a stale "at root"). The same start keeps the live
-    // App, whose already-reported position must not be clobbered.
+    // status-bar lookup would see a stale folder). The same start keeps the
+    // live App, whose already-reported position must not be clobbered.
     if (startFolderPath !== this.startFolderPath) {
       this.startFolderPath = startFolderPath;
       this.currentFolderPath = startFolderPath;
-      this.atVaultRoot = startFolderPath === undefined;
     }
     await super.setState(state, result);
     // Re-render if already mounted (setState can arrive after onOpen, e.g.
@@ -254,7 +232,6 @@ export class VaultTreemapView extends ItemView {
         initialFolderPath={this.startFolderPath}
         configStore={this.pluginFactory.heatmapConfigStore}
         contentTermMatcher={this.pluginFactory.contentTermMatcher}
-        onAtVaultRootChange={this.handleAtVaultRootChange}
         onFolderPathChange={this.handleFolderPathChange}
         onRestoreModifiedTimesFromGit={hasGitRepo ? this.handleRestoreFromGit : undefined}
         registerFollowFolder={this.registerFollowFolder}

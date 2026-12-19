@@ -181,12 +181,12 @@ export default class VisitHistoryPlugin extends Plugin {
         .catch((error: unknown) => console.error('[VHP][main] heatmap reveal failed', error));
     };
 
-    // Vault-level open (command + ribbon): if a vault-level heatmap is already
-    // open AND currently at the vault root, reveal it silently instead of
-    // opening a duplicate. A drilled-in vault-level view does NOT block a fresh
-    // open (owner decision). Folder-targeted opens are unaffected.
+    // Vault-level open (command + ribbon): if ANY heatmap is already open
+    // (at the root, drilled into a folder, or folder-targeted), reveal that
+    // tab silently — keeping its filter, drill and other choices — instead of
+    // opening a duplicate. Folder-targeted opens are unaffected.
     const revealOrOpenVaultHeatmap = () => {
-      const existing = this.findVaultRootHeatmapLeaf();
+      const existing = this.findExistingHeatmapLeaf();
       if (existing !== null) {
         revealAndActivate(existing);
         return;
@@ -204,7 +204,8 @@ export default class VisitHistoryPlugin extends Plugin {
 
     // Status-bar button: reopen the heatmap at the folder last viewed in ANY
     // heatmap. A heatmap already showing that folder is revealed instead of
-    // duplicated; the vault root reuses the vault-level open (and its dedupe).
+    // duplicated; the vault root reuses the vault-level open (revelation of an
+    // already-open heatmap).
     const openHeatmapAtLastFolder = () => {
       const folderPath = pluginFactory.lastHeatmapFolderStore.get();
       if (folderPath === undefined) {
@@ -324,9 +325,9 @@ export default class VisitHistoryPlugin extends Plugin {
     this.registerEditorExtension(LivePreviewEmbedIconExtension.create(pluginFactory.embedInlineIconDecorator));
   }
 
-  /** The open vault-level heatmap leaf currently at the vault root, or null when none. */
-  private findVaultRootHeatmapLeaf(): WorkspaceLeaf | null {
-    return HeatmapLeafFinder.firstVaultRootLeaf(this.heatmapLeafCandidates());
+  /** An already-open heatmap leaf (any state), or null when none. */
+  private findExistingHeatmapLeaf(): WorkspaceLeaf | null {
+    return HeatmapLeafFinder.firstLeaf(this.heatmapLeafCandidates());
   }
 
   /**
@@ -339,22 +340,13 @@ export default class VisitHistoryPlugin extends Plugin {
       .map((leaf) => {
         const view = leaf.view;
         if (view instanceof VaultTreemapView) {
-          return {
-            leaf,
-            isVaultLevel: view.isVaultLevel(),
-            isAtVaultRoot: view.isAtVaultRoot(),
-            currentFolderPath: view.getCurrentFolderPath(),
-          };
+          return { leaf, currentFolderPath: view.getCurrentFolderPath() };
         }
         // Deferred (restored, never-shown background tab): no VaultTreemapView
-        // yet — read its saved state, else every restart would duplicate it.
+        // yet — read its saved state, else the status-bar folder match would
+        // miss it.
         const saved = HeatmapViewStateCodec.parse(leaf.getViewState().state);
-        return {
-          leaf,
-          isVaultLevel: saved.folderPath === undefined,
-          isAtVaultRoot: saved.currentFolderPath === undefined,
-          currentFolderPath: saved.currentFolderPath,
-        };
+        return { leaf, currentFolderPath: saved.currentFolderPath };
       });
   }
 
