@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-19T18:46:12Z
 id: tid_752_e
 title: "Open vault heatmap reveals an existing heatmap tab (any state) instead of opening a duplicate"
-status: in_progress
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-19T18:43:06Z
-status_updated_iso: 2026-12-19T18:43:09Z
+status_updated_iso: 2026-12-19T18:46:12Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
