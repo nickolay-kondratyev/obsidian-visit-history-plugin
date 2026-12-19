@@ -1,11 +1,12 @@
 ---
+closed_iso: 2026-12-19T19:24:39Z
 id: tid_760_e
 title: "Heatmap: retain view state (folder, filters) across close and reopen"
-status: open
+status: closed
 deps: []
 links: []
 created_iso: 2026-12-19T19:21:26Z
-status_updated_iso: 2026-12-19T19:21:26Z
+status_updated_iso: 2026-12-19T19:24:39Z
 type: feature
 priority: 2
 assignee: CC_WITH-nickolaykondratyev
