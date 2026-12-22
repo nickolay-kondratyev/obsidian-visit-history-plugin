@@ -16,7 +16,7 @@
 export const VISIT_HISTORY_API_READY_EVENT = 'visit-history:api-ready';
 
 /**
- * Read-only access to visit history and heatmap colors. Nothing behind it
+ * Read-only access to visit history, heatmap colors and attention markers. Nothing behind it
  * writes any file. `path` is always a vault-relative path (e.g. `notes/a.md`).
  * Works on desktop and mobile, with or without a pinned user name.
  */
@@ -39,9 +39,27 @@ export interface VisitHistoryApi {
   getVisitStatsV1(path: string): Promise<VisitStatsV1 | undefined>;
 
   /**
-   * Subscribes to "colors/stats may have changed": the heatmap settings were
-   * saved (ANY heatmap setting — extra calls with unchanged colors are
-   * expected), or a visit session was persisted. The callback gets no
+   * The CURRENT heatmap color settings, resolved to plain values: what files are
+   * colored by, and the colors + age thresholds in use. For coloring your own
+   * elements; for a file's color prefer getFileColorV1. Settings are read at call
+   * time; the result is a copy. How to turn it into a color: API.md section 3.
+   */
+  getColorSettingsV1(): ColorSettingsV1;
+
+  /**
+   * The user's attention markers (Settings → Visit History → "Heatmap attention
+   * markers"): notes carrying ANY of a marker's `tags` get its mark. OUTERMOST
+   * first — already in stacking order, so draw matched markers in this order,
+   * each nested inside the previous one. Settings are read at call time; the
+   * result is a copy (editing it changes nothing here). Empty = no markers.
+   * Matching + drawing rules: docs/attention-marker-rendering.md.
+   */
+  getAttentionMarkersV1(): AttentionMarkerV1[];
+
+  /**
+   * Subscribes to "colors/stats/attention markers may have changed": the heatmap
+   * settings were saved (ANY heatmap setting — extra calls with unchanged colors
+   * are expected), an attention marker was edited, or a visit session was persisted. The callback gets no
    * arguments — re-query what you show. File edits/renames/deletes are NOT
    * signalled here (listen to Obsidian's vault events for those).
    * A throwing callback is logged and never affects other callbacks.
@@ -66,4 +84,31 @@ export interface VisitStatsV1 {
   lastVisitMs: number | null;
   /** Sum of all closed session durations (ms); 0 if never visited. */
   totalFocusMs: number;
+}
+
+export interface ColorSettingsV1 {
+  /** 'time' = by the age of `timeField`; 'type' = by file type (`typeFills`). */
+  colorBy: 'time' | 'type';
+  /** The time that is colored when `colorBy` is 'time'. */
+  timeField: 'visited' | 'modified' | 'created';
+  /**
+   * Age (ms) up to which the color is fully `gradient.hot`. Normally < coldFromAgeMs, but NOT
+   * guaranteed (the user can edit the slider bounds past each other): test this one first.
+   */
+  hotUntilAgeMs: number;
+  /** Age (ms) from which the color is fully `gradient.cold`. */
+  coldFromAgeMs: number;
+  /** The gradient the user picked, each `#rrggbb`. noData = no time known (e.g. never visited). */
+  gradient: { hot: string; cold: string; noData: string };
+  /** Fill per file type, each `#rrggbb`. */
+  typeFills: { md: string; canvas: string; excalidraw: string };
+}
+
+export interface AttentionMarkerV1 {
+  /** circle = always a ring; square = filled, or a frame when another mark is drawn inside it. */
+  shape: 'circle' | 'square';
+  /** `#`-prefixed, no case-insensitive repeats. Empty = matches no note. */
+  tags: string[];
+  /** `#rrggbb`. */
+  color: string;
 }

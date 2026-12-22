@@ -274,7 +274,7 @@ export default class VisitHistoryPlugin extends Plugin {
    * Re-reads every open heatmap (all windows) at once — after changes the
    * views' live update does not cover (or covers only after its debounce):
    * restored modified times, newly recorded visit sessions (VH files are
-   * invisible to the Vault API) and edited attention markers (settings tab).
+   * invisible to the Vault API) and edited attention markers.
    */
   refreshOpenHeatmaps(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TREEMAP)) {
@@ -282,6 +282,12 @@ export default class VisitHistoryPlugin extends Plugin {
         leaf.view.refresh().catch(error => console.error('[VHP][main] heatmap refresh failed', error));
       }
     }
+  }
+
+  /** Attention markers were edited (settings tab): re-render open heatmaps + tell public API subscribers. */
+  onAttentionMarkersChanged(): void {
+    this.refreshOpenHeatmaps();
+    this.factory?.notifyAttentionMarkersChanged();
   }
 
   /**

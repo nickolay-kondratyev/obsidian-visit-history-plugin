@@ -39,9 +39,9 @@ interface SpyPlugin {
     attentionMarkers: [];
   };
   saveCount: number;
-  refreshCount: number;
+  changeCount: number;
   saveSettings: () => Promise<void>;
-  refreshOpenHeatmaps: () => void;
+  onAttentionMarkersChanged: () => void;
 }
 
 /**
@@ -55,13 +55,13 @@ function buildTabWithSpyPlugin(): { tab: VisitHistorySettingTab; plugin: SpyPlug
       attentionMarkers: [],
     },
     saveCount: 0,
-    refreshCount: 0,
+    changeCount: 0,
     saveSettings(): Promise<void> {
       this.saveCount += 1;
       return Promise.resolve();
     },
-    refreshOpenHeatmaps(): void {
-      this.refreshCount += 1;
+    onAttentionMarkersChanged(): void {
+      this.changeCount += 1;
     },
   };
   const tab = new VisitHistorySettingTab(

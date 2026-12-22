@@ -89,7 +89,7 @@ export class AttentionMarkerRule {
   }
 
   /** Outermost first: order asc, then canonical tags text (case-insensitive), then list position (stable sort). */
-  private static stackingOrder(markers: readonly AttentionMarkerSetting[]): AttentionMarkerSetting[] {
+  static stackingOrder(markers: readonly AttentionMarkerSetting[]): AttentionMarkerSetting[] {
     const tagsText = (marker: AttentionMarkerSetting): string => AttentionTagRule.format(marker.tags).toLowerCase();
     return [...markers].sort((a, b) => {
       if (a.order !== b.order) return a.order - b.order;

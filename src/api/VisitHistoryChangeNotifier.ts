@@ -1,5 +1,5 @@
 /**
- * Fan-out of "colors/stats may have changed" to public-API subscribers
+ * Fan-out of "colors/stats/attention markers may have changed" to public-API subscribers
  * ({@link VisitHistoryApi.onChangeV1}). Consumer callbacks are foreign code:
  * each is isolated so a throw is logged and never stops the others — nor our
  * own flow that triggered the notification (config persist, session write).

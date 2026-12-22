@@ -9,6 +9,7 @@ import { VhV3DurationStore } from '../core/service/visitHistoryService/v3/VhV3Du
 import { VisitStatsCache } from '../core/service/visitHistoryService/v3/VisitStatsCache';
 import { VhV3Paths } from '../core/service/visitHistoryService/v3/VhV3Paths';
 import { DEFAULT_HEATMAP_CONFIG, type HeatmapConfig } from '../viewModel/heatmapConfig';
+import type { AttentionMarkerSetting } from '../viewModel/AttentionMarkerSetting';
 import { GRADIENTS, TYPE_C } from '../view/constants';
 import { FakeHiddenFileUtil } from '../testSupport/FakeHiddenFileUtil';
 import { FakeDocIdService } from '../testSupport/fakes';
@@ -31,6 +32,7 @@ describe('VisitHistoryApiDefault', () => {
   let hidden: FakeHiddenFileUtil;
   let docIdService: FakeDocIdService;
   let config: HeatmapConfig;
+  let markers: AttentionMarkerSetting[];
   let api: VisitHistoryApiDefault;
   let notifier: VisitHistoryChangeNotifier;
 
@@ -43,6 +45,10 @@ describe('VisitHistoryApiDefault', () => {
     hidden = new FakeHiddenFileUtil();
     docIdService = new FakeDocIdService();
     config = HEATMAP_BY_MODIFIED;
+    markers = [
+      { shape: 'circle', tags: ['#wait'], color: '#e040fb', order: 2 },
+      { shape: 'square', tags: ['#fail', '#failure'], color: '#e53935', order: 1 },
+    ];
     const files: TFile[] = [
       makeTFile({ path: NOTE_PATH, ctime: daysAgo(500), mtime: daysAgo(1) }),
       makeTFile({ path: CANVAS_PATH, ctime: daysAgo(1), mtime: daysAgo(500) }),
@@ -59,7 +65,7 @@ describe('VisitHistoryApiDefault', () => {
     const visitStatsProvider = new VisitHistoryServiceV3(docIdService, new VhV3DurationStore(hidden), new VisitStatsCache());
     const vaultUtil = new VaultUtilDefault(app, visitStatsProvider, new IsTrackedProviderDefault());
     notifier = new VisitHistoryChangeNotifier();
-    api = new VisitHistoryApiDefault(vaultUtil, () => config, notifier);
+    api = new VisitHistoryApiDefault(vaultUtil, () => config, () => markers, notifier);
   });
 
   function seedVisit(): void {
@@ -163,6 +169,78 @@ describe('VisitHistoryApiDefault', () => {
       config = { ...HEATMAP_BY_MODIFIED, gradKey: 'mono' };
       // THEN the next call uses it
       expect((await api.getFileColorV1(NOTE_PATH))?.fill).toBe(GRADIENTS.mono.hot);
+    });
+  });
+
+  describe('getColorSettingsV1', () => {
+    it('should return the active gradient, field and thresholds in ms', () => {
+      // GIVEN the heatmap colors by modified time with the nature gradient, hot 3 / cold 21 days
+      // WHEN asking for the color settings
+      // THEN they come back resolved
+      expect(api.getColorSettingsV1()).toEqual({
+        colorBy: 'time',
+        timeField: 'modified',
+        hotUntilAgeMs: 3 * MS_PER_DAY,
+        coldFromAgeMs: 21 * MS_PER_DAY,
+        gradient: { hot: '#1db954', cold: '#1a3a7a', noData: '#1a1a20' },
+        typeFills: { md: '#4a5ed4', canvas: '#be7220', excalidraw: '#1e9e8e' },
+      });
+    });
+
+    it('should use the thresholds of the ACTIVE age unit', () => {
+      // GIVEN the user switched the age unit to minutes (hot 30)
+      config = { ...HEATMAP_BY_MODIFIED, ageUnit: 'minutes' };
+      // WHEN asking for the color settings
+      // THEN the minutes sliders apply
+      expect(api.getColorSettingsV1().hotUntilAgeMs).toBe(30 * 60_000);
+    });
+
+    it('should report coloring by type', () => {
+      // GIVEN the heatmap colors by type
+      config = { ...HEATMAP_BY_MODIFIED, colorMode: 'type' };
+      // WHEN asking for the color settings
+      // THEN it says so
+      expect(api.getColorSettingsV1().colorBy).toBe('type');
+    });
+
+    it('should not change the shared gradient WHEN a consumer edits the result', () => {
+      // GIVEN a consumer that edits the gradient it got
+      api.getColorSettingsV1().gradient.hot = '#000000';
+      // WHEN asking again
+      // THEN the original color is back
+      expect(api.getColorSettingsV1().gradient.hot).toBe('#1db954');
+    });
+  });
+
+  describe('getAttentionMarkersV1', () => {
+    it('should return exactly the V1 fields, outermost first', () => {
+      // GIVEN a settings list that is NOT in stacking order
+      // WHEN asking for the markers
+      // THEN the lowest order comes first, without internal fields
+      expect(api.getAttentionMarkersV1()).toEqual([
+        { shape: 'square', tags: ['#fail', '#failure'], color: '#e53935' },
+        { shape: 'circle', tags: ['#wait'], color: '#e040fb' },
+      ]);
+    });
+
+    it('should return an empty list WHEN the user removed all markers', () => {
+      // GIVEN no markers
+      markers = [];
+      // WHEN asking for the markers
+      // THEN the list is empty
+      expect(api.getAttentionMarkersV1()).toEqual([]);
+    });
+
+    it('should not change the settings WHEN a consumer edits the result', () => {
+      // GIVEN the settings before
+      const before = structuredClone(markers);
+      // WHEN a consumer edits everything it got
+      for (const marker of api.getAttentionMarkersV1()) {
+        marker.tags.push('#hacked');
+        marker.color = '#000000';
+      }
+      // THEN the settings are untouched
+      expect(markers).toEqual(before);
     });
   });
 

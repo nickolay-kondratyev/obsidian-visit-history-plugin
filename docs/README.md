@@ -30,6 +30,7 @@ drawings, and visualizes vault activity as a treemap heatmap.
 | [architecture.md](architecture.md) | Module map, dependency injection, layer boundaries, caching |
 | [visit-history-format.md](visit-history-format.md) | On-disk VH V3 format, user + device dirs, doc-id keying, legacy-layout move |
 | [heatmap-view.md](heatmap-view.md) | React treemap view: components, state, config |
+| [attention-marker-rendering.md](attention-marker-rendering.md) | How attention markers match, stack and are drawn — for plugins that draw similar marks |
 | [how-to-publish.md](how-to-publish.md) | Cutting a release + submitting to the community plugin list |
 | [e2e-testing.md](e2e-testing.md) | Real-Obsidian Playwright e2e: recording scenarios, harness, env vars, CI cache |
 | [android-tablet-testing.md](android-tablet-testing.md) | Manual testing on an Android tablet emulator: setup, plugin push, DevTools inspection |
