@@ -158,6 +158,7 @@ export class PluginFactory {
     this.visitHistoryApi = new VisitHistoryApiDefault(
       this.vaultUtil,
       () => plugin.settings.heatmap,
+      () => this.configProvider.getAttentionMarkers(),
       this.apiChangeNotifier,
     );
 
@@ -241,6 +242,11 @@ export class PluginFactory {
     this.focusTracker.replayLastFocusTo(durationListener);
 
     void new VhStartupTasks(new VhV3ReadmeWriter(this.hiddenFileUtil, userName)).run();
+  }
+
+  /** Attention markers were edited in the settings tab: tell API subscribers. */
+  notifyAttentionMarkersChanged(): void {
+    this.apiChangeNotifier.notify();
   }
 
   /** A new session changes visit stats: re-render open heatmaps + tell API subscribers. */

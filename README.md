@@ -142,7 +142,7 @@ unaffected.
 
 ## For plugin developers
 
-To use visit history data (visit stats, heatmap colors) from your own plugin,
+To use visit history data (visit stats, heatmap colors, color settings, attention markers) from your own plugin,
 see [API.md](API.md).
 
 ## License

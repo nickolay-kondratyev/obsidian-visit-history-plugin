@@ -80,7 +80,8 @@ core/init/PluginFactory ──── DI container: constructs & wires everything
    │                         .getTrackedFile + buildLeafNode + LeafColorRule
    │                         (same path + color rule as the heatmap);
    │                         VisitHistoryChangeNotifier fans out onChangeV1
-   │                         (config persisted / session persisted)
+   │                         (config persisted / attention markers
+   │                         edited / session persisted)
    │
    ├── settingsTab/ ───────── VisitHistorySettingTab (Settings → Visit History):
    │                         "File modifying actions" → doc id backfill button

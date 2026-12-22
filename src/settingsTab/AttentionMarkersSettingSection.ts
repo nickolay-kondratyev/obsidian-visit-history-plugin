@@ -12,14 +12,15 @@ import {
 export interface AttentionMarkersSettingsHost {
   readonly settings: { attentionMarkers: AttentionMarkerSetting[] };
   saveSettings(): Promise<void>;
-  refreshOpenHeatmaps(): void;
+  /** Called (debounced) after edited markers were saved. */
+  onAttentionMarkersChanged(): void;
 }
 
 /** Re-renders the settings tab after the marker list changed shape (row added/removed). */
 export type SettingsRerender = () => void;
 
-/** Coalesces per-keystroke edits of the tag/order fields into one heatmap re-read. */
-const HEATMAP_REFRESH_DEBOUNCE_MS = 500;
+/** Coalesces per-keystroke edits of the tag/order fields into one change notification (heatmap re-read + public API subscribers). */
+const CHANGE_NOTIFY_DEBOUNCE_MS = 500;
 /** CSS hook for a marker row (styles.css) and for e2e. */
 const MARKER_ROW_CLASS = 'vh-attention-marker-row';
 const REMOVE_ICON = 'trash-2';
@@ -30,7 +31,7 @@ const REMOVE_ICON = 'trash-2';
  * in the stored list order, and an "Add marker" row. The SAME rows render on
  * both the declarative (1.13+) and the imperative (< 1.13) path; only the
  * re-render after an add/remove differs (`SettingsRerender`). Every edit saves
- * and re-renders open heatmaps; rows never re-sort while editing.
+ * and notifies the host (open heatmaps re-render); rows never re-sort while editing.
  */
 export class AttentionMarkersSettingSection {
   static readonly HEADING = 'Heatmap attention markers';
@@ -56,8 +57,8 @@ export class AttentionMarkersSettingSection {
   static readonly REMOVE_TOOLTIP = 'Remove marker';
   static readonly UNDO_REMOVE_BUTTON_LABEL = 'Undo remove';
 
-  private readonly refreshOpenHeatmapsSoon = debounce(
-    () => this.host.refreshOpenHeatmaps(), HEATMAP_REFRESH_DEBOUNCE_MS, true);
+  private readonly notifyChangedSoon = debounce(
+    () => this.host.onAttentionMarkersChanged(), CHANGE_NOTIFY_DEBOUNCE_MS, true);
 
   /** The last removed marker + its list position, until undone or another remove; in memory only. */
   private lastRemoved: { readonly marker: AttentionMarkerSetting; readonly index: number } | undefined;
@@ -103,7 +104,7 @@ export class AttentionMarkersSettingSection {
   async addMarker(): Promise<void> {
     const markers = this.host.settings.attentionMarkers;
     markers.push(AttentionMarkerDefaults.newMarker(markers));
-    await this.saveAndRefresh();
+    await this.saveAndNotify();
   }
 
   /** Removes the marker at `index` (undoable via `undoRemove`) and saves; an out-of-range index is ignored. */
@@ -112,7 +113,7 @@ export class AttentionMarkersSettingSection {
     const [removed] = index < 0 ? [] : markers.splice(index, 1);
     if (!removed) return;
     this.lastRemoved = { marker: removed, index };
-    await this.saveAndRefresh();
+    await this.saveAndNotify();
   }
 
   /** Whether a removed marker can be restored. */
@@ -127,7 +128,7 @@ export class AttentionMarkersSettingSection {
     this.lastRemoved = undefined;
     const markers = this.host.settings.attentionMarkers;
     markers.splice(Math.min(removed.index, markers.length), 0, removed.marker);
-    await this.saveAndRefresh();
+    await this.saveAndNotify();
   }
 
   async setShape(index: number, shape: string): Promise<void> {
@@ -157,12 +158,12 @@ export class AttentionMarkersSettingSection {
     const marker = this.host.settings.attentionMarkers[index];
     if (!marker) return;
     edit(marker);
-    await this.saveAndRefresh();
+    await this.saveAndNotify();
   }
 
-  private async saveAndRefresh(): Promise<void> {
+  private async saveAndNotify(): Promise<void> {
     await this.host.saveSettings();
-    this.refreshOpenHeatmapsSoon();
+    this.notifyChangedSoon();
   }
 
   /** One marker row: shape, tags, color, order, remove. */

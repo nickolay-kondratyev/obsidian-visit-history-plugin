@@ -406,23 +406,14 @@ markers. Each mark sits over a darker halo — readable on any fill, light + dar
   identity for memoization). md only — matches `VaultNode.tags` (Obsidian's
   `getAllTags`: on 1.12.7 a comma-string `tags: a, b` or the singular `tag:`
   key yields NO tags, so no mark — pinned by e2e; we follow Obsidian).
-- Placement: `AttentionMarkerLayout` (via `TileLabelLayout`), on-screen px in
-  a `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center. The
-  stack GROWS OUTWARD: the INNERMOST mark's extent (incl. halo) = the base size
-  = 38% of the tile's shorter ON-SCREEN side, clamped 20–64 px (a lone mark has
-  exactly this size). Each outer mark wraps the one inside it: hole = child
-  extent + gap (a ring around a square circumscribes it: × √2), plus its halo
-  on both sides. Band widths (ring/frame strokes, halos, gap) are fixed per
-  stack, derived from the base size — outer rings do not get fatter. A stack
-  wider than the shorter side − 2 × 3 px padding scales down uniformly; if the
-  base would drop below 20 px, marks are dropped from the INNERMOST end (lowest
-  priority, never the middle) until the rest fits — the new innermost takes the
-  base size (a square left innermost is filled). Only a tile too small for the
-  outermost mark alone (shorter side < 26 px) shows nothing.
-  Circles are always rings; a square with a mark inside is a FRAME, the
-  innermost square is FILLED. Mark colors are inline per-node strokes/fills;
-  the halo color is in `styles.css`. Labels keep their full width and paint
-  over the marks. Not on the tooltip / touch details card.
+- Placement + shapes: `AttentionMarkerLayout` (via `TileLabelLayout`), on-screen
+  px in a `scale(1 / zoom)` group (`AttentionMarker`), at the tile's center.
+  Geometry (sizes, bands, trimming, ring/frame/filled) is specified in
+  [attention-marker-rendering.md](attention-marker-rendering.md) — also the
+  reference for other plugins; its numbers are pinned by
+  `AttentionMarkerRenderingDoc.test.ts`. Mark colors are inline per-node
+  strokes/fills; the halo color is in `styles.css`. Labels keep their full width
+  and paint over the marks. Not on the tooltip / touch details card.
 - DOM hooks: `data-attention-marker` on the group; per mark
   `data-attention-shape` + `data-attention-depth` (0 = outermost);
   `data-attention-square-hole` on a frame.
@@ -430,7 +421,8 @@ markers. Each mark sits over a darker halo — readable on any fill, light + dar
   UNION over the tile's laid-out files (after prune/filter/hiding — `leaves()`
   of the laid-out node; memoized per node), placed with the same rules and
   drawn by the same `AttentionMarker`; name + count paint over it.
-- Live: the settings tab saves, then calls `refreshOpenHeatmaps` (debounced);
+- Live: the settings tab saves, then calls `onAttentionMarkersChanged`
+  (debounced; `refreshOpenHeatmaps` + public API `onChangeV1`);
   `VaultTreemapView.refresh` builds the rule from
   `ConfigProvider.getAttentionMarkers()`.
 

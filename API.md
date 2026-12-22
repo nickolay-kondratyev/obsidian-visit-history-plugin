@@ -1,6 +1,6 @@
 # Visit History — API for other plugins
 
-Read visit stats and heatmap colors from your own Obsidian plugin.
+Read visit stats, heatmap colors, color settings and attention markers from your own Obsidian plugin.
 
 - **Read-only**: nothing behind the API writes any file (not even doc ids).
 - **Desktop and mobile.**
@@ -85,7 +85,25 @@ export interface VisitHistoryApi {
   getVisitStatsV1(path: string): Promise<VisitStatsV1 | undefined>;
 
   /**
-   * Called (no arguments) when colors/stats may have changed. Returns unsubscribe —
+   * The CURRENT heatmap color settings, resolved to plain values: what files are
+   * colored by, and the colors + age thresholds in use. For coloring your own
+   * elements; for a file's color prefer getFileColorV1. Settings are read at call
+   * time; the result is a copy. How to turn it into a color: section 3 below.
+   */
+  getColorSettingsV1(): ColorSettingsV1;
+
+  /**
+   * The user's attention markers (Settings → Visit History → "Heatmap attention
+   * markers"): notes carrying ANY of a marker's `tags` get its mark. OUTERMOST
+   * first — already in stacking order, so draw matched markers in this order,
+   * each nested inside the previous one. Settings are read at call time; the
+   * result is a copy (editing it changes nothing here). Empty = no markers.
+   * Matching + drawing rules: docs/attention-marker-rendering.md.
+   */
+  getAttentionMarkersV1(): AttentionMarkerV1[];
+
+  /**
+   * Called (no arguments) when colors/stats/attention markers may have changed. Returns unsubscribe —
    * call it on your plugin's unload.
    */
   onChangeV1(callback: () => void): () => void;
@@ -104,6 +122,33 @@ export interface VisitStatsV1 {
   /** Sum of all closed session durations (ms); 0 if never visited. */
   totalFocusMs: number;
 }
+
+export interface ColorSettingsV1 {
+  /** 'time' = by the age of `timeField`; 'type' = by file type (`typeFills`). */
+  colorBy: 'time' | 'type';
+  /** The time that is colored when `colorBy` is 'time'. */
+  timeField: 'visited' | 'modified' | 'created';
+  /**
+   * Age (ms) up to which the color is fully `gradient.hot`. Normally < coldFromAgeMs, but NOT
+   * guaranteed (the user can edit the slider bounds past each other): test this one first.
+   */
+  hotUntilAgeMs: number;
+  /** Age (ms) from which the color is fully `gradient.cold`. */
+  coldFromAgeMs: number;
+  /** The gradient the user picked, each `#rrggbb`. noData = no time known (e.g. never visited). */
+  gradient: { hot: string; cold: string; noData: string };
+  /** Fill per file type, each `#rrggbb`. */
+  typeFills: { md: string; canvas: string; excalidraw: string };
+}
+
+export interface AttentionMarkerV1 {
+  /** circle = always a ring; square = filled, or a frame when another mark is drawn inside it. */
+  shape: 'circle' | 'square';
+  /** `#`-prefixed, no case-insensitive repeats. Empty = matches no note. */
+  tags: string[];
+  /** `#rrggbb`. */
+  color: string;
+}
 ```
 
 ## 3. What the values mean
@@ -119,9 +164,25 @@ export interface VisitStatsV1 {
   windows, opens Settings, or goes idle. An open session is not counted yet.
 - **All users and devices** in the vault are included (per-device history only
   syncs if the vault's sync copies dot-folders).
+- **Using the color settings** (`getColorSettingsV1`) for your own elements, the
+  way the heatmap does:
+  - `colorBy: 'type'` → the file type's `typeFills` color; ignore the rest.
+  - `colorBy: 'time'` → `age = Date.now() - time`. Test in this order (the first
+    match wins, also when the two ages overlap): no time → `gradient.noData`.
+    `age <= hotUntilAgeMs` → `gradient.hot`. `age >= coldFromAgeMs` →
+    `gradient.cold`. In between, mix hot → cold linearly per RGB channel with
+    `t = (age - hotUntilAgeMs) / (coldFromAgeMs - hotUntilAgeMs)`.
+  - The heatmap draws tiles at opacity 0.88 (0.55 when there is no data) with
+    `colorBy: 'time'`, and at 0.78 with `colorBy: 'type'`.
+  - Colors do not depend on the light / dark theme.
+- **Attention markers are data only**: you match the tags and draw the marks
+  yourself. To look similar to the heatmap, follow
+  [docs/attention-marker-rendering.md](docs/attention-marker-rendering.md).
+  Older Visit History versions lack `getAttentionMarkersV1` and
+  `getColorSettingsV1` — feature-detect them (section 4).
 - **`onChangeV1` fires** after the heatmap settings are saved (any heatmap
-  setting, so expect some calls where colors did not change) and after each
-  saved visit session. It does NOT fire on file edits, renames, or deletes —
+  setting, so expect some calls where colors did not change), after the
+  attention markers are edited, and after each saved visit session. It does NOT fire on file edits, renames, or deletes —
   listen to Obsidian's vault events for those. A throwing callback is logged and
   never affects other callbacks.
 

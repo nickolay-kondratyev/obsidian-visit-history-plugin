@@ -3,19 +3,19 @@ import { AttentionMarkersSettingSection, type AttentionMarkersSettingsHost } fro
 import { AttentionMarkerDefaults, type AttentionMarkerSetting } from '../viewModel/AttentionMarkerSetting';
 import { DEFAULT_NEW_MARKER_COLOR } from '../viewModel/AttentionMarkerColor';
 
-/** A host over the three default markers that records saves and heatmap refreshes. */
+/** A host over the three default markers that records saves and change notifications. */
 class SpyHost implements AttentionMarkersSettingsHost {
   readonly settings: { attentionMarkers: AttentionMarkerSetting[] } = { attentionMarkers: AttentionMarkerDefaults.markers() };
   saveCount = 0;
-  refreshCount = 0;
+  changeCount = 0;
 
   saveSettings(): Promise<void> {
     this.saveCount += 1;
     return Promise.resolve();
   }
 
-  refreshOpenHeatmaps(): void {
-    this.refreshCount += 1;
+  onAttentionMarkersChanged(): void {
+    this.changeCount += 1;
   }
 }
 
@@ -82,7 +82,7 @@ describe('AttentionMarkersSettingSection', () => {
 
       await section.addMarker();
 
-      expect([host.saveCount, host.refreshCount]).toEqual([1, 1]);
+      expect([host.saveCount, host.changeCount]).toEqual([1, 1]);
     });
   });
 
@@ -100,7 +100,7 @@ describe('AttentionMarkersSettingSection', () => {
 
       await section.removeMarker(0);
 
-      expect([host.saveCount, host.refreshCount]).toEqual([1, 1]);
+      expect([host.saveCount, host.changeCount]).toEqual([1, 1]);
     });
 
     it('should ignore an out-of-range index without saving', async () => {
@@ -196,7 +196,7 @@ describe('AttentionMarkersSettingSection', () => {
 
       await section.setTagsText(0, '#broken');
 
-      expect(host.refreshCount).toBe(1);
+      expect(host.changeCount).toBe(1);
     });
 
     it('should ignore an index past the list without saving', async () => {
