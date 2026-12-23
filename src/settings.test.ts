@@ -216,20 +216,20 @@ describe('SettingsSanitizer', () => {
       expect(settings.heatmapFollowsFolderNotes).toBe(DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES);
     });
 
-    it('should show the heatmap status bar button by default (older data.json)', () => {
+    it('should hide the heatmap status bar button by default (older data.json)', () => {
       // GIVEN persisted data without the key
       // WHEN sanitizing
       const settings = SettingsSanitizer.sanitize({ idleTimeoutSeconds: 600 });
-      // THEN the button is shown
-      expect(settings.showHeatmapStatusBarButton).toBe(true);
+      // THEN the button is hidden
+      expect(settings.showHeatmapStatusBarButton).toBe(false);
     });
 
-    it('should keep a persisted OFF heatmap status bar button', () => {
-      // GIVEN the user turned it off
+    it('should keep a persisted ON heatmap status bar button', () => {
+      // GIVEN the user turned it on
       // WHEN sanitizing
-      const settings = SettingsSanitizer.sanitize({ showHeatmapStatusBarButton: false });
-      // THEN it stays off
-      expect(settings.showHeatmapStatusBarButton).toBe(false);
+      const settings = SettingsSanitizer.sanitize({ showHeatmapStatusBarButton: true });
+      // THEN it stays on
+      expect(settings.showHeatmapStatusBarButton).toBe(true);
     });
 
     it('should fall back to the default heatmap status bar button for a non-boolean value', () => {

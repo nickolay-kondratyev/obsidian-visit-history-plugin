@@ -33,7 +33,7 @@ opens there (a deleted folder renders its nearest existing ancestor); the
 vault root goes through the vault-level open + dedupe above. The same store
 seeds a fresh vault-level open (command / ribbon), so closing and reopening
 keeps the folder choice. Setting
-`showHeatmapStatusBarButton` (default on) shows/hides it live — every
+`showHeatmapStatusBarButton` (default off) shows/hides it live — every
 `saveSettings` re-syncs the item, created once and only toggled. Desktop
 only: the mobile apps have no status bar (ribbon/command remain). Like
 the rest of the status bar, it is hidden while a heatmap is the active view.

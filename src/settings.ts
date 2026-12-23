@@ -56,9 +56,9 @@ export const DEFAULT_HEATMAP_FOLLOWS_FOLDER_NOTES = true;
 
 /**
  * Whether the status bar shows the button that opens the heatmap at the folder
- * last viewed in any heatmap (desktop only: the mobile apps have no status bar). On by default.
+ * last viewed in any heatmap (desktop only: the mobile apps have no status bar). Off by default.
  */
-export const DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON = true;
+export const DEFAULT_SHOW_HEATMAP_STATUS_BAR_BUTTON = false;
 
 // Persisted via loadData()/saveData() in main.ts; edited in
 // src/settingsTab/VisitHistorySettingTab.ts (idle timeout, min focus time,

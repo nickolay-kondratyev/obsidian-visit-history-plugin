@@ -27,6 +27,7 @@ async function drillIntoFolderThenOpenNote(): Promise<ObsidianHarness> {
   const harness = await ObsidianHarness.launch({
     idleTimeoutSeconds: HIGH_IDLE_SECONDS,
     minFocusSecondsToRecord: 0,
+    showHeatmapStatusBarButton: true,
     seedFiles: [
       { path: DRILLED_FOLDER_NOTE, content: 'folder note' },
       { path: `${DRILLED_FOLDER}/Note.md`, content: 'note' },

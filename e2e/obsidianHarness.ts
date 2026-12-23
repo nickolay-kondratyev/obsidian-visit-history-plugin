@@ -80,6 +80,11 @@ export interface LaunchOptions {
    */
   readonly heatmapFollowsFolderNotes?: boolean;
   /**
+   * Written to the plugin's data.json before enable when present. Absent → the
+   * key is omitted, so the plugin's default (button hidden) applies.
+   */
+  readonly showHeatmapStatusBarButton?: boolean;
+  /**
    * Written to the plugin's data.json before enable when present (the
    * `attentionMarkers` settings list, same JSON shape). Absent → the key is
    * omitted, so the plugin's default markers apply.
@@ -165,6 +170,7 @@ export class ObsidianHarness {
         idleTimeoutSeconds: opts.idleTimeoutSeconds,
         minFocusSecondsToRecord: opts.minFocusSecondsToRecord,
         heatmapFollowsFolderNotes: opts.heatmapFollowsFolderNotes,
+        showHeatmapStatusBarButton: opts.showHeatmapStatusBarButton,
         attentionMarkers: opts.attentionMarkers,
       }),
     );
